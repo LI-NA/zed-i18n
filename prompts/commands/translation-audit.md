@@ -76,7 +76,7 @@ Output a 5–8 line summary of findings (in Korean), the resolved locale list, a
 
 ### Phase 1 — Preprocess (idempotent)
 
-Use audit metadata `schema_version: 2` for this contract. If `reports/<AUDIT_DIR_NAME>/preprocess/batches.json` already exists, accept the existing batch packing and do not repack it. Ensure `reports/<AUDIT_DIR_NAME>/context-groups/<LOCALE>/summary.json` exists for every resolved locale and generate any missing context-group reports. Then ensure the run-local metadata builder, agent guide, preflight, apply, and compiler helpers match the contract below. If any batch-meta file is missing or does not have top-level `schema_version: 2`, regenerate only the batch metadata with `build_batch_meta.py`; do not rebuild `batches.json`. Reuse versioned batch metadata only when every expected file has the current schema version. For a fresh run, perform every step below.
+Use audit metadata `schema_version: 3` for this contract. If `reports/<AUDIT_DIR_NAME>/preprocess/batches.json` already exists, accept the existing batch packing and do not repack it. Ensure `reports/<AUDIT_DIR_NAME>/context-groups/<LOCALE>/summary.json` exists for every resolved locale and generate any missing context-group reports. Then ensure the run-local metadata builder, agent guide, preflight, apply, and compiler helpers match the contract below. If any batch-meta file is missing or does not have top-level `schema_version: 3`, regenerate only the batch metadata with `build_batch_meta.py`; do not rebuild `batches.json`. Reuse versioned batch metadata only when every expected file has the current schema version. For a fresh run, perform every step below.
 
 1. Create the workspace folder: `reports/<AUDIT_DIR_NAME>/preprocess/`.
 2. For every resolved locale, generate or reuse grouped review context:
@@ -92,9 +92,10 @@ Use audit metadata `schema_version: 2` for this contract. If `reports/<AUDIT_DIR
    - keep prompt-component context groups atomic using `prompt-components.json`
    - pack into batches targeting ~320 keys (max 420), keeping all context groups atomic
    - emit `batches.json`, `clusters.json`, `context-groups.json`, `summary.md` in the same folder
-4. Write `reports/<AUDIT_DIR_NAME>/preprocess/build_batch_meta.py`, the per-batch metadata extractor. Every `batch-meta/batch-XXX.json` must contain top-level `schema_version: 2`. For each key include `key`, `source` (English), `primary` (file/line/kind/call from first occurrence), `files` (deduped), `occurrence_count`, and `cluster_id` / `context_group_id` / `context_group_type` when applicable. Also include:
+4. Write `reports/<AUDIT_DIR_NAME>/preprocess/build_batch_meta.py`, the per-batch metadata extractor. Every `batch-meta/batch-XXX.json` must contain top-level `schema_version: 3`. For each key include `key`, `source` (English), `primary` (file/line/kind/call from first occurrence), `files` (deduped), `occurrence_count`, and `cluster_id` / `context_group_id` / `context_group_type` when applicable. Also include:
    - `shared_short: true` when the exact source key is 30 characters or shorter and has at least 4 manifest occurrences. Only for those entries, include the complete deduplicated `occurrences` list with file, line, kind, and call so every call site can be reviewed. Do not copy full occurrences into ordinary entries.
    - `sibling_candidates` for another accepted key with a same-kind occurrence in the same file within 3 source lines. Each candidate contains its exact catalog key, file, line, kind, and line distance. This is review evidence only, not proof that both keys must change. Existing explicit settings, connected-line, and prompt context groups remain the stronger relationship signal.
+   - `reviewed_locales`: map of `<LOCALE>` to `reviewed_in` for keys listed in any `translations/reviewed/*.json` (load via `tools.zed_i18n.reviewed_translations.load_reviewed_translations`; omit when empty).
    This lets sub-agents skip the 92K-line manifest without hiding the call sites needed for high-risk short keys.
 5. On a fresh run, run both scripts. On a resume run with accepted batch packing, run only `build_batch_meta.py` when the version check above requires metadata regeneration:
    ```
@@ -111,6 +112,7 @@ Use audit metadata `schema_version: 2` for this contract. If `reports/<AUDIT_DIR
    - **suggestion admission:** every suggestion must have exactly one `defect_type` from `grammar`, `source_semantics`, `terminology_collision`, `sibling_inconsistency`, `explicit_style_rule`, or `connected_flow`, plus concrete `evidence`. Personal preference, "more natural", or frequency alone is not admissible. `explicit_style_rule` evidence cites the guide file and line; `source_semantics` evidence cites source or runtime behavior.
    - **term counts:** a terminology or recurring-term suggestion must include `term_evidence` with exact `live_form`, exact `proposed_form`, `count_mode: translation_values_containing_case_sensitive_literal`, `live_count`, and `proposed_count`. Counts establish whether a precedent exists; they never decide correctness and remain subject to the MAJORITY TRAP.
    - **family metadata:** `family` is optional review metadata with `basis`, exact catalog-key `members`, `reviewed_members`, `decision` (`change_all`, `keep_all`, `mixed_with_reason`, or `follow_up_required`), and `reason`. It never triggers search, replacement, or fan-out. Every changed family member still requires its own exact `key`, `current`, and `proposed` entry. If an out-of-batch member must change for the proposal to be safe, submit the issue as a `follow_up_required` suggestion instead of an incomplete must-fix.
+   - **reviewed translations:** never put a key whose `reviewed_locales` includes the audited locale into `changes.json`; raise a suggestion with concrete evidence for user review instead. Unlisted sibling keys are audited normally.
    - the LANGUAGE_SHORT glossary mapping table
    - the prohibition list (no worktree / no branch / no git write / no `translations/*.json` modification / no auto-script audit / no sub-agent spawning)
    - the output spec for `changes.json`, `suggestions.json`, `notes.md` (key MUST byte-match catalog; current MUST byte-match the live translation; placeholders/backticks/product names/escapes preserved; conditional evidence fields above are required when their gate applies; optional `recurring_term` and `family` fields are metadata only and do not imply application to unlisted keys)
@@ -119,6 +121,7 @@ Use audit metadata `schema_version: 2` for this contract. If `reports/<AUDIT_DIR
 7. Write `reports/<AUDIT_DIR_NAME>/preflight_outputs.py`, the strict audit-output validator invoked with one locale before apply. It must exit nonzero and report exact batch/item errors when any check fails. It must:
    - require all three batch files and valid object/list/count shapes; reject missing/null required fields rather than silently defaulting them
    - verify every output key is an accepted catalog key assigned to that batch, every `current` byte-matches the live locale file, totals match list lengths, and explicit keys are not duplicated across batches
+   - reject `changes.json` entries listed in `translations/reviewed/<LOCALE>.json` (via `load_reviewed_translations`); allow them in `suggestions.json`
    - verify every `proposed` and `alternative` preserves Rust placeholders and protected tokens using the repository's existing checks
    - validate `defect_type` and non-empty concrete `evidence` for every suggestion
    - require and validate `sibling_review` for changed entries with candidates, while allowing a reasoned decision to leave every candidate unchanged
@@ -128,11 +131,12 @@ Use audit metadata `schema_version: 2` for this contract. If `reports/<AUDIT_DIR
    - write a locale preflight log/summary and make any failure an anomaly before apply
 8. Write `reports/<AUDIT_DIR_NAME>/apply_changes.py`, which applies one locale's `batch-XX/changes.json` files into `translations/<LOCALE>.json`. It must:
    - verify each change's `current` byte-matches the live file before applying (skip with warning on mismatch)
+   - refuse changes listed in `translations/reviewed/<LOCALE>.json` (via `load_reviewed_translations`), skipping and counting them as `skipped_reviewed`
    - treat `recurring_term` and any other unknown metadata fields as informational only; apply only explicit entries with verified `key`, `current`, and `proposed`, never global search/replace or term-based fan-out
    - preserve original file formatting (2-space indent, `ensure_ascii=False`, sorted keys, trailing `\n`, Windows-default newline handling)
    - emit `reports/<AUDIT_DIR_NAME>/<LOCALE>/apply.log`
    - support `--dry-run`
-9. Write `reports/<AUDIT_DIR_NAME>/compile_suggestions.py`. After strict preflight succeeds, it walks every `batch-XX/suggestions.json` per locale and produces `reports/<AUDIT_DIR_NAME>/<LOCALE>/suggestions.md` with a totals header, per-batch summary table, and per-suggestion blocks showing key, current, alternative, reason, `defect_type`, `evidence`, and any `term_evidence` or `family`. Do not tolerate missing/null required fields; preflight must reject them.
+9. Write `reports/<AUDIT_DIR_NAME>/compile_suggestions.py`. After strict preflight succeeds, it walks every `batch-XX/suggestions.json` per locale and produces `reports/<AUDIT_DIR_NAME>/<LOCALE>/suggestions.md` with a totals header, per-batch summary table, and per-suggestion blocks showing key, current, alternative, reason, `defect_type`, `evidence`, and any `term_evidence` or `family`. Tag suggestions listed in `translations/reviewed/<LOCALE>.json` with their `reviewed_in` (accepting requires updating the ledger). Do not tolerate missing/null required fields; preflight must reject them.
 
 ✅ Phase 1 — preprocess workspace ready (N batches, M clusters/context groups detected, N batch-meta files, helper scripts and agent-guide written)
 
@@ -158,7 +162,7 @@ For each locale in `TARGET LANGUAGES`, in this exact order:
    Grouped review context: `reports/<AUDIT_DIR_NAME>/context-groups/<LOCALE>/`.
    Output: `reports/<AUDIT_DIR_NAME>/<LOCALE>/batch-NN/` — `changes.json`, `suggestions.json`, `notes.md` (use `batch-NN`, two-digit zero-padded folder name).
 
-   Reminders: no worktree/branch/commit/push; do not modify `translations/<LOCALE>.json`; audit each key by reading it (no auto-scripted comparison); review setting groups, short settings enum labels, connected-line groups, prompt-component groups, `sibling_candidates`, and every occurrence of `shared_short` keys when present; suggestions require `defect_type` and concrete `evidence`; family metadata never fans out changes; be conservative (~1–5% must-fix); final report under 200 words, file paths only.
+   Reminders: no worktree/branch/commit/push; do not modify `translations/<LOCALE>.json`; audit each key by reading it (no auto-scripted comparison); skip `changes.json` for keys whose `reviewed_locales` includes LANGUAGE (suggestions allowed); review setting groups, short settings enum labels, connected-line groups, prompt-component groups, `sibling_candidates`, and every occurrence of `shared_short` keys when present; suggestions require `defect_type` and concrete `evidence`; family metadata never fans out changes; be conservative (~1–5% must-fix); final report under 200 words, file paths only.
    ```
 
 2. **Retry transient failures.** If any sub-agent returns "API Error … Rate limited" or "Unable to connect", re-dispatch only the failed batches. Resume from the same round. Routine retries are not anomalies.
@@ -230,6 +234,7 @@ A concise message containing:
 - Every `key` in a sub-agent's output MUST equal `catalog/en-US.json[key]` byte-for-byte.
 - Every `current` field MUST equal `translations/<LOCALE>.json[key]` byte-for-byte at the time the sub-agent ran.
 - Every `proposed`/`alternative` MUST preserve placeholders (`{}`, `{name}`, `{0}`), backtick code spans, URLs, file paths, product/proper nouns, and escape sequences (`\n`, `\t`).
+- **Reviewed translations stay as confirmed.** Never put keys from `translations/reviewed/<LOCALE>.json` into `changes.json` (suggestions with evidence are allowed for user review).
 - `sibling_candidates`, `shared_short`, `term_evidence`, and `family` are review evidence. They never authorize implicit edits. Every applied edit remains an explicit exact-key entry with a verified live `current` and a token-safe `proposed`.
 - **Three plural-suffix keys are special — never alter their plural placeholder.** In `Show {} warning{}`, `{} Comment{}`, and `Resolve Merge Conflict{} with Agent`, the English source fills the trailing `{}` with a pluralization suffix (`""` for singular, `"s"` for plural — e.g. "1 warning" vs "3 warnings"). A correct translation MAY keep that `{}`, reposition it onto the head noun, or replace it with `{:.0}` — which renders **nothing** (precision 0 on the suffix string), a deliberate way to drop the English "s" in languages that do not pluralize by an appended suffix. All of these are intentional. NEVER "fix" `{:.0}` back to `{}`, never remove or relocate the suffix placeholder, and never flag these three keys' placeholder form as a defect: the current form is the answer.
 - **Per-key token preservation inside connected-line groups (validator-enforced).** Protected tokens — single-quoted `'snake_case'` setting keys, backtick code spans, placeholders, paths — are checked PER KEY by `validate`. When smoothing the flow of a multi-line connected group, a token that appears in one key's English source MUST remain in that same key's translation — do NOT move it onto a sibling line to make the joined sentence read better. If a clean flow fix is impossible without dropping or relocating a token across keys, leave the current translation. (The `'preferred_line_length'` connected key has failed validation exactly this way.)
@@ -247,6 +252,7 @@ The happy path runs end-to-end without check-ins. Stop, report in Korean, and wa
 - `AUDIT_DIR_NAME` collides with a reserved folder under `reports/` AND that folder already contains unrelated data.
 - A batch keeps failing after 3 re-dispatch attempts (not a transient rate-limit retry).
 - `preflight_outputs.py` reports any invalid item, stale current, missing conditional evidence, count mismatch, duplicate key, or family member that is not an exact catalog key.
+- `apply_changes.py` reports `skipped_reviewed > 0` (a `changes.json` entry targeted a reviewed key).
 - `apply_changes.py` reports `skipped_mismatch > 0` on a fresh run with no prior partial apply — this means a sub-agent's `current` does not match the live file, which signals a manifest drift or a race.
 - The per-batch must-fix rate exceeds 10% across multiple batches in a row — sub-agents are being too aggressive; the agent-guide may need tightening.
 

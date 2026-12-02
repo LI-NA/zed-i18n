@@ -65,7 +65,7 @@ universal releases have proven stable for a cycle or two.
 - The main orchestrator only runs the generator command. It must not compare keys, classify semantic relationships, rewrite candidates, or distribute candidate records to translation agents.
 - During a version bump, investigate key changes for the bump report, not for translation (reference injection stays automatic): sweep the upstream changes between the old and new clean checkouts for user-visible strings that never landed in the catalog (extraction gaps), treat report `candidates` as likely renamed or reshaped keys, and check deleted keys without candidates against the new checkout before concluding they are truly gone.
 - Before a version bump ends, review every newly added key individually, using parallel read-only sub-agents when useful. For each key, inspect its actual source location, surrounding code, related strings, and any applicable `context_group`, then set its status in `manifest/ui-strings.json` to `accepted` or `ignored`. Do not decide from generated audit or version-diff reports alone.
-- A version bump ends with a user-facing summary of added and deleted keys that flags likely renamed/reshaped pairs; do not translate new keys during the bump itself. New-key translation is a separate follow-up run driven by `prompts/commands/translation-start-new-keys.md`.
+- A version bump ends with a user-facing summary of added and deleted keys that flags likely renamed/reshaped pairs; do not translate new keys during the bump itself. Include any `validate` warning about stale `translations/reviewed/<language>.json` entries so the user can move or remove them (moving an entry also copies its value into `translations/<language>.json`). New-key translation is a separate follow-up run driven by `prompts/commands/translation-start-new-keys.md`.
 - If Zed-side changes require code updates during a version bump, update this project for the current target Zed version instead of preserving compatibility with older Zed versions.
 
 ## Translation Workflow
@@ -79,6 +79,8 @@ universal releases have proven stable for a cycle or two.
 - Translation and validation agents treat `previous_version_references` only as optional historical hints. They decide whether a hint still applies using the current source, code context, context group, style guide, and glossary; current placeholders and protected tokens win, and results contain only current source keys.
 - Each translation sub-agent writes only its assigned `results/batch-###.json`.
 - After merging into the final `translations/<language>.json`, always run `validate --language <language>`. Success removes the temporary `reports/translation/<language>` workspace unless `--no-cleanup` is passed.
+- `translations/reviewed/<language>.json` records person-confirmed translations as `{"<source>": {"reviewed_in": "<source>", "value": "<translation>"}}`. AI runs must not change ledger values (raise a suggestion with evidence instead); `prepare-translation` skips them, `merge-translation` keeps/restores accepted ledger values, and `validate` fails on mismatch (warning only on stale keys). To edit one, update the ledger and `translations/<language>.json` together.
+- After merging a native-speaker PR, record only the keys that speaker submitted or confirmed (citing the PR in `reviewed_in`). Leave AI-aligned sibling keys out of the ledger and put reusable terms in the glossary.
 
 ### Model-scoped translation runs
 
@@ -123,6 +125,7 @@ catalog/en-US.json            — extracted English source strings
 manifest/ui-strings.json      — string metadata with status (needs_review / accepted / ignored)
 translations/<lang>.json      — final translation files (one per language)
 translations/<lang>.<model>.json — model-scoped translation outputs for comparison
+translations/reviewed/<lang>.json — person-confirmed translations that AI runs must not change
 prompts/translation/          — language style guides and glossaries
 prompts/commands/             — orchestration prompts for AI-driven runs
 reports/                      — generated reports (gitignored except README.md)

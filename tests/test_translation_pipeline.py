@@ -1360,6 +1360,165 @@ class TranslationPipelineTests(unittest.TestCase):
             },
         )
 
+    def test_merge_translation_results_keeps_reviewed_translations(self) -> None:
+        self._write_json(
+            self.root / "manifest" / "ui-strings.json",
+            {
+                "Open Settings": {"status": "accepted", "occurrences": []},
+                "Search by Keystrokes": {"status": "accepted", "occurrences": []},
+            },
+        )
+        translations_path = self.root / "translations" / "ko-KR.json"
+        self._write_json(translations_path, {"Search by Keystrokes": "키 시퀀스로 검색"})
+        self._write_json(
+            self.root / "translations" / "reviewed" / "ko-KR.json",
+            {"Search by Keystrokes": {"reviewed_in": "PR 1", "value": "키 시퀀스로 검색"}},
+        )
+        results_dir = self.root / "reports" / "translation" / "ko-KR" / "results"
+        results_dir.mkdir(parents=True)
+        self._write_json(
+            results_dir / "batch-001.json",
+            {
+                "Open Settings": "설정 열기",
+                "Search by Keystrokes": "키 입력으로 검색",
+            },
+        )
+        comparison_output = self.root / "translations" / "ko-KR.model-a.json"
+
+        report = merge_translation_results(
+            root=self.root,
+            language="ko-KR",
+            results_dir=results_dir,
+        )
+        merge_translation_results(
+            root=self.root,
+            language="ko-KR",
+            results_dir=results_dir,
+            output_path=comparison_output,
+        )
+
+        self.assertTrue(report.ok)
+        self.assertEqual(report.merged, ["Open Settings"])
+        self.assertEqual(report.reviewed_kept, ["Search by Keystrokes"])
+        for path in (translations_path, comparison_output):
+            with self.subTest(output=path.name):
+                self.assertEqual(
+                    self._read_json(path),
+                    {
+                        "Open Settings": "설정 열기",
+                        "Search by Keystrokes": "키 시퀀스로 검색",
+                    },
+                )
+
+    def test_prepare_translation_batches_skips_reviewed_translations(self) -> None:
+        occurrence = {
+            "file": "crates/app/src/lib.rs",
+            "line": 1,
+            "call": "MenuItem::action",
+            "kind": "menu_item",
+            "start_byte": 0,
+            "end_byte": 0,
+        }
+        self._write_json(
+            self.root / "manifest" / "ui-strings.json",
+            {
+                "Open Settings": {"status": "accepted", "occurrences": [occurrence]},
+                "Search by Keystrokes": {
+                    "status": "accepted",
+                    "occurrences": [{**occurrence, "line": 2}],
+                },
+            },
+        )
+        self._write_json(
+            self.root / "translations" / "ko-KR.json",
+            {"Open Settings": "설정 열기", "Search by Keystrokes": "키 시퀀스로 검색"},
+        )
+        self._write_json(
+            self.root / "translations" / "reviewed" / "ko-KR.json",
+            {"Search by Keystrokes": {"reviewed_in": "PR 1", "value": "키 시퀀스로 검색"}},
+        )
+        (self.root / "prompts" / "translation" / "ko-KR.md").write_text(
+            "Base ko-KR prompt",
+            encoding="utf-8",
+        )
+        (self.zed_root / "crates" / "app" / "src").mkdir(parents=True)
+        (self.zed_root / "crates" / "app" / "src" / "lib.rs").write_text(
+            'MenuItem::action("Open Settings", OpenSettings);\n'
+            'MenuItem::action("Search by Keystrokes", SearchByKeystrokes);\n',
+            encoding="utf-8",
+        )
+
+        report = prepare_translation_batches(
+            root=self.root,
+            language="ko-KR",
+            zed_root=self.zed_root,
+            options=PrepareTranslationOptions(missing_only=False),
+        )
+
+        self.assertEqual(report.source_count, 1)
+        self.assertEqual(report.reviewed_skipped, ["Search by Keystrokes"])
+        plan = self._read_json(self.root / "reports" / "translation" / "ko-KR" / "plan.json")
+        self.assertEqual(plan["reviewed_skipped_count"], 1)
+        self.assertEqual(plan["reviewed_skipped"], ["Search by Keystrokes"])
+        batch = self._read_json(self.root / report.batches[0])
+        self.assertEqual(
+            [entry["source"] for entry in batch["entries"]],
+            ["Open Settings"],
+        )
+
+    def test_merge_translation_results_restores_missing_or_drifted_reviewed_translations(self) -> None:
+        self._write_json(
+            self.root / "manifest" / "ui-strings.json",
+            {
+                "Open Settings": {"status": "accepted", "occurrences": []},
+                "Search by Keystrokes": {"status": "accepted", "occurrences": []},
+                "Toggle Keystroke search": {"status": "accepted", "occurrences": []},
+            },
+        )
+        translations_path = self.root / "translations" / "ko-KR.json"
+        self._write_json(
+            translations_path,
+            {"Toggle Keystroke search": "잘못 바뀐 값"},
+        )
+        self._write_json(
+            self.root / "translations" / "reviewed" / "ko-KR.json",
+            {
+                "Removed Upstream": {"reviewed_in": "PR 1", "value": "제거됨"},
+                "Search by Keystrokes": {"reviewed_in": "PR 1", "value": "키 시퀀스로 검색"},
+                "Toggle Keystroke search": {"reviewed_in": "PR 1", "value": "키 시퀀스 검색 전환"},
+            },
+        )
+        results_dir = self.root / "reports" / "translation" / "ko-KR" / "results"
+        results_dir.mkdir(parents=True)
+        self._write_json(
+            results_dir / "batch-001.json",
+            {
+                "Open Settings": "설정 열기",
+                "Toggle Keystroke search": "배치에서 덮어쓰려는 값",
+            },
+        )
+
+        report = merge_translation_results(
+            root=self.root,
+            language="ko-KR",
+            results_dir=results_dir,
+        )
+
+        self.assertTrue(report.ok)
+        self.assertEqual(report.merged, ["Open Settings"])
+        self.assertEqual(
+            report.reviewed_kept,
+            ["Search by Keystrokes", "Toggle Keystroke search"],
+        )
+        self.assertEqual(
+            self._read_json(translations_path),
+            {
+                "Open Settings": "설정 열기",
+                "Search by Keystrokes": "키 시퀀스로 검색",
+                "Toggle Keystroke search": "키 시퀀스 검색 전환",
+            },
+        )
+
     def test_merge_translation_results_rejects_missing_results_dir(self) -> None:
         self._write_json(
             self.root / "manifest" / "ui-strings.json",

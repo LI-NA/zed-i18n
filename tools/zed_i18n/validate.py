@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from .reviewed_translations import ReviewedTranslation
 from .rust_strings import rust_format_placeholders_compatible
 from .translation_checks import protected_tokens_match
 
@@ -12,6 +14,10 @@ class ValidationReport:
     placeholder_mismatches: list[str] = field(default_factory=list)
     protected_token_mismatches: list[str] = field(default_factory=list)
     extra: list[str] = field(default_factory=list)
+    reviewed_mismatches: list[str] = field(default_factory=list)
+    # Reviewed keys that are no longer accepted (renamed or removed upstream).
+    # They need a person to migrate or drop them, but they do not fail validation.
+    reviewed_stale: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -20,12 +26,14 @@ class ValidationReport:
             or self.placeholder_mismatches
             or self.protected_token_mismatches
             or self.extra
+            or self.reviewed_mismatches
         )
 
 
 def validate_translations(
     manifest: dict[str, dict[str, object]],
     translations: dict[str, str],
+    reviewed: Mapping[str, ReviewedTranslation] | None = None,
 ) -> ValidationReport:
     report = ValidationReport()
     accepted_sources: set[str] = set()
@@ -44,4 +52,11 @@ def validate_translations(
     for source in sorted(translations):
         if source not in accepted_sources:
             report.extra.append(source)
+    for source in sorted(reviewed or {}):
+        if source not in accepted_sources:
+            report.reviewed_stale.append(source)
+            continue
+        translation = translations.get(source)
+        if translation is not None and translation != reviewed[source].value:
+            report.reviewed_mismatches.append(source)
     return report

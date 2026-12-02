@@ -503,6 +503,47 @@ class CliTests(unittest.TestCase):
         self.assertEqual(exit_code, 1)
         self.assertTrue(translation_workspace.exists())
 
+    def test_validate_fails_when_reviewed_translation_changed(self) -> None:
+        self._write_json(
+            self.tmp / "manifest" / "ui-strings.json",
+            {"Search by Keystrokes": {"status": "accepted", "occurrences": []}},
+        )
+        self._write_json(
+            self.tmp / "translations" / "ko-KR.json",
+            {"Search by Keystrokes": "키 입력으로 검색"},
+        )
+        self._write_json(
+            self.tmp / "translations" / "reviewed" / "ko-KR.json",
+            {"Search by Keystrokes": {"reviewed_in": "PR 1", "value": "키 시퀀스로 검색"}},
+        )
+
+        exit_code = run_validate(self.tmp, "ko-KR", cleanup=False)
+
+        self.assertEqual(exit_code, 1)
+        report = json.loads(
+            (self.tmp / "reports" / "validate-ko-KR.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(report["reviewed_mismatches"], ["Search by Keystrokes"])
+
+    def test_validate_warns_but_passes_for_stale_reviewed_translation(self) -> None:
+        self._write_json(
+            self.tmp / "manifest" / "ui-strings.json",
+            {"Open Settings": {"status": "accepted", "occurrences": []}},
+        )
+        self._write_json(self.tmp / "translations" / "ko-KR.json", {"Open Settings": "설정 열기"})
+        self._write_json(
+            self.tmp / "translations" / "reviewed" / "ko-KR.json",
+            {"Renamed Upstream": {"reviewed_in": "PR 1", "value": "이름 바뀜"}},
+        )
+
+        with patch("builtins.print") as printed:
+            exit_code = run_validate(self.tmp, "ko-KR", cleanup=False)
+
+        self.assertEqual(exit_code, 0)
+        output = "\n".join(str(args[0]) for args, _ in printed.call_args_list)
+        self.assertIn("Warning: 1 reviewed translations", output)
+        self.assertIn("'Renamed Upstream'", output)
+
     def _write_json(self, path: Path, value: object) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(

@@ -1,5 +1,6 @@
 import unittest
 
+from tools.zed_i18n.reviewed_translations import ReviewedTranslation
 from tools.zed_i18n.validate import validate_translations
 
 
@@ -157,6 +158,75 @@ class ValidateTests(unittest.TestCase):
         self.assertEqual(report.missing, [])
         self.assertEqual(report.placeholder_mismatches, [])
         self.assertEqual(report.extra, ["Removed", "Save All"])
+
+    def test_fails_when_reviewed_translation_was_changed(self) -> None:
+        manifest = {
+            "Search by Keystrokes": {"status": "accepted", "occurrences": []},
+            "Toggle Keystroke search": {"status": "accepted", "occurrences": []},
+        }
+        translations = {
+            "Search by Keystrokes": "키 입력으로 검색",
+            "Toggle Keystroke search": "키 시퀀스 검색 전환",
+        }
+        reviewed = {
+            "Search by Keystrokes": ReviewedTranslation(
+                value="키 시퀀스로 검색",
+                reviewed_in="PR 1",
+            ),
+            "Toggle Keystroke search": ReviewedTranslation(
+                value="키 시퀀스 검색 전환",
+                reviewed_in="PR 1",
+            ),
+        }
+
+        report = validate_translations(manifest, translations, reviewed)
+
+        self.assertFalse(report.ok)
+        self.assertEqual(report.reviewed_mismatches, ["Search by Keystrokes"])
+        self.assertEqual(report.reviewed_stale, [])
+
+    def test_passes_when_reviewed_translations_match(self) -> None:
+        manifest = {"Search by Keystrokes": {"status": "accepted", "occurrences": []}}
+        translations = {"Search by Keystrokes": "키 시퀀스로 검색"}
+        reviewed = {
+            "Search by Keystrokes": ReviewedTranslation(
+                value="키 시퀀스로 검색",
+                reviewed_in="PR 1",
+            ),
+        }
+
+        report = validate_translations(manifest, translations, reviewed)
+
+        self.assertTrue(report.ok)
+        self.assertEqual(report.reviewed_mismatches, [])
+
+    def test_reports_stale_reviewed_translation_without_failing(self) -> None:
+        manifest = {"Open Settings": {"status": "accepted", "occurrences": []}}
+        translations = {"Open Settings": "설정 열기"}
+        reviewed = {
+            "Renamed Upstream": ReviewedTranslation(value="이름 바뀜", reviewed_in="PR 1"),
+        }
+
+        report = validate_translations(manifest, translations, reviewed)
+
+        self.assertTrue(report.ok)
+        self.assertEqual(report.reviewed_stale, ["Renamed Upstream"])
+        self.assertEqual(report.reviewed_mismatches, [])
+
+    def test_missing_reviewed_translation_is_reported_only_as_missing(self) -> None:
+        manifest = {"Search by Keystrokes": {"status": "accepted", "occurrences": []}}
+        reviewed = {
+            "Search by Keystrokes": ReviewedTranslation(
+                value="키 시퀀스로 검색",
+                reviewed_in="PR 1",
+            ),
+        }
+
+        report = validate_translations(manifest, {}, reviewed)
+
+        self.assertEqual(report.missing, ["Search by Keystrokes"])
+        self.assertEqual(report.reviewed_mismatches, [])
+        self.assertEqual(report.reviewed_stale, [])
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ from .context_groups import (
     preferred_occurrence_from_context,
     source_batches_for_context_groups,
 )
+from .reviewed_translations import load_reviewed_translations
 from .rust_strings import rust_format_placeholders_compatible
 from .translation_checks import protected_tokens_match
 from .version_references import (
@@ -35,6 +36,7 @@ class PrepareTranslationReport:
     batch_count: int
     output_dir: str
     batches: list[str] = field(default_factory=list)
+    reviewed_skipped: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -65,6 +67,7 @@ class MergeTranslationReport:
     invalid_values: list[str] = field(default_factory=list)
     placeholder_mismatches: list[str] = field(default_factory=list)
     protected_token_mismatches: list[str] = field(default_factory=list)
+    reviewed_kept: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -107,7 +110,11 @@ def prepare_translation_batches(
     if glossary_prompt:
         base_prompt = "\n\n".join(part for part in [base_prompt.strip(), glossary_prompt] if part)
 
-    sources = _sources_to_translate(manifest, translations, options.missing_only)
+    reviewed = load_reviewed_translations(root, language)
+    candidate_sources = _sources_to_translate(manifest, translations, options.missing_only)
+    # Reviewed translations are settled by a person, so no agent batch should retranslate them.
+    reviewed_skipped = [source for source in candidate_sources if source in reviewed]
+    sources = [source for source in candidate_sources if source not in reviewed]
     context_groups = build_context_groups(zed_root, manifest, translations)
     contexts_by_source = context_groups_by_source(context_groups, sources)
     batches = source_batches_for_context_groups(
@@ -211,6 +218,8 @@ def prepare_translation_batches(
     plan = {
         "language": language,
         "source_count": len(sources),
+        "reviewed_skipped_count": len(reviewed_skipped),
+        "reviewed_skipped": reviewed_skipped,
         "batch_count": len(batches),
         "missing_only": options.missing_only,
         "context_lines": options.context_lines,
@@ -231,6 +240,7 @@ def prepare_translation_batches(
         batch_count=len(batches),
         output_dir=_relative_to_root(root, output_dir),
         batches=[batch["batch_file"] for batch in plan_batches],
+        reviewed_skipped=reviewed_skipped,
     )
 
 
@@ -244,6 +254,7 @@ def merge_translation_results(
     translations_path = root / "translations" / f"{language}.json"
     output_path = output_path or translations_path
     translations = _read_json_if_exists(translations_path)
+    reviewed = load_reviewed_translations(root, language)
     accepted_sources = {
         source for source, entry in manifest.items() if entry.get("status") == "accepted"
     }
@@ -255,11 +266,22 @@ def merge_translation_results(
     if not result_files:
         raise ValueError(f"no translation result JSON files found in {results_dir}")
 
+    for source in sorted(reviewed):
+        if source not in accepted_sources:
+            continue
+        if translations.get(source) != reviewed[source].value:
+            translations[source] = reviewed[source].value
+            report.reviewed_kept.append(source)
+
     for result_file in result_files:
         result = _read_json(result_file)
         for source, translation in result.items():
             if source not in accepted_sources:
                 report.unknown_sources.append(source)
+                continue
+            if source in reviewed:
+                if source not in report.reviewed_kept:
+                    report.reviewed_kept.append(source)
                 continue
             if translation is None:
                 report.null_values.append(source)

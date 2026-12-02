@@ -15,6 +15,7 @@ from .config import load_project_config, zed_checkout_path, zed_clean_extract_ch
 from .context_groups import build_context_groups, write_context_group_reports
 from .extract import extract_repository
 from .packaging import generate_packaging_files
+from .reviewed_translations import load_reviewed_translations, reviewed_translations_path
 from .runtime_bundles import generate_runtime_bundles, release_locale_ids
 from .translation_pipeline import (
     PrepareTranslationOptions,
@@ -358,16 +359,32 @@ def run_apply_universal(root: Path, zed_root: str | None = None) -> int:
 def run_validate(root: Path, language: str, cleanup: bool = True) -> int:
     manifest = _read_json(root / "manifest" / "ui-strings.json")
     translations = _read_json(root / "translations" / f"{language}.json")
-    report = validate_translations(manifest, translations)
+    reviewed_path = reviewed_translations_path(root, language)
+    reviewed = load_reviewed_translations(root, language)
+    report = validate_translations(manifest, translations, reviewed)
     _write_json(root / "reports" / f"validate-{language}.json", asdict(report))
+    if report.reviewed_stale:
+        print(
+            f"Warning: {len(report.reviewed_stale)} reviewed translations in "
+            f"{_relative_to_root(root, reviewed_path)} are no longer accepted source keys; "
+            "move them to the renamed key or remove them: "
+            + ", ".join(repr(source) for source in report.reviewed_stale)
+        )
     if not report.ok:
         print(
             f"Validation failed for {language}: "
             f"{len(report.missing)} missing, "
             f"{len(report.placeholder_mismatches)} placeholder mismatches, "
             f"{len(report.protected_token_mismatches)} protected token mismatches, "
-            f"{len(report.extra)} extra translations"
+            f"{len(report.extra)} extra translations, "
+            f"{len(report.reviewed_mismatches)} reviewed translation mismatches"
         )
+        if report.reviewed_mismatches:
+            print(
+                f"Restore the values recorded in {_relative_to_root(root, reviewed_path)}, "
+                "or update that file too if a person approved the change: "
+                + ", ".join(repr(source) for source in report.reviewed_mismatches)
+            )
         return 1
     print(f"Validation passed for {language}")
     if cleanup:
@@ -439,6 +456,8 @@ def run_prepare_translation(
         f"Prepared {report.source_count} source strings in {report.batch_count} "
         f"agent batches for {language}: {report.output_dir}"
     )
+    if report.reviewed_skipped:
+        print(f"Skipped {len(report.reviewed_skipped)} reviewed translations for {language}")
     return 0
 
 
@@ -518,7 +537,8 @@ def run_merge_translation(
         return 1
     print(
         f"Merged {len(report.merged)} translations for {language}; "
-        f"{len(report.null_values)} null values skipped"
+        f"{len(report.null_values)} null values skipped; "
+        f"{len(report.reviewed_kept)} reviewed translations kept"
     )
     return 0
 

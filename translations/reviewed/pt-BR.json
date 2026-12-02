@@ -1,0 +1,10 @@
+{
+  "Toggle Keystroke search": {
+    "reviewed_in": "LI-NA/zed-i18n#16 (Brazilian contributor; PR body says produced with OpenAI Codex)",
+    "value": "Alterna a pesquisa por sequência de teclas"
+  },
+  "Toggles exact matching for keystroke search": {
+    "reviewed_in": "LI-NA/zed-i18n#16 (Brazilian contributor; PR body says produced with OpenAI Codex)",
+    "value": "Alterna a correspondência exata na pesquisa por sequência de teclas"
+  }
+}

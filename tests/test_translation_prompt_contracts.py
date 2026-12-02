@@ -236,6 +236,32 @@ class TranslationPromptContractTests(unittest.TestCase):
             prompt,
         )
 
+    def test_prompts_keep_reviewed_translations_out_of_ai_edits(self) -> None:
+        audit_prompt = (ROOT / "prompts" / "commands" / "translation-audit.md").read_text(
+            encoding="utf-8"
+        )
+        for token in (
+            "schema_version: 3",
+            "reviewed_locales",
+            "translations/reviewed/*.json",
+            "translations/reviewed/<LOCALE>.json",
+            "tools.zed_i18n.reviewed_translations.load_reviewed_translations",
+            "skipped_reviewed",
+        ):
+            self.assertIn(token, audit_prompt)
+        self.assertNotIn("schema_version: 2", audit_prompt)
+
+        review_prompt = (ROOT / "prompts" / "commands" / "translation-review.md").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("translations/reviewed/[LOCALE].json", _section(review_prompt, "Read first (in this order, before touching any output)"))
+        self.assertIn("translations/reviewed/[LOCALE].json", _section(review_prompt, "Merge rules (apply per source key)"))
+        self.assertIn("translations/reviewed/[LOCALE].json", _section(review_prompt, "Forbidden"))
+
+        instructions = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("translations/reviewed/<language>.json", instructions)
+        self.assertIn("AI runs must not change ledger values", instructions)
+
     def test_korean_readme_documents_version_diff_workflow(self) -> None:
         readme = (ROOT / "docs" / "readme" / "ko-KR.md").read_text(encoding="utf-8")
         usage = _section(readme, "사용법")
