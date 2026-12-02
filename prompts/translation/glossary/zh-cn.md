@@ -11,7 +11,7 @@ Before applying a row, verify the source term's role and `kind` / `code_context`
 | Agent | AI agent feature | 智能体 |
 | Authentication | | 身份验证 |
 | Branch | | 分支 |
-| Breadcrumbs | | 面包屑 |
+| Breadcrumbs | | 路径导航 |
 | Breakpoint | | 断点 |
 | Call | voice / collaboration | 通话 |
 | Call | tool / function / API | 调用 |
