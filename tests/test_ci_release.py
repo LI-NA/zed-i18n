@@ -771,7 +771,6 @@ class CiReleaseTests(unittest.TestCase):
             payload / "x64" / "OpenConsole.exe",
             payload / "arm64" / "OpenConsole.exe",
             payload / "conpty.dll",
-            payload / "amd_ags_x64.dll",
             payload / "zed.iss",
         ]:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -787,7 +786,6 @@ class CiReleaseTests(unittest.TestCase):
             names,
             [
                 "Zed.exe",
-                "amd_ags_x64.dll",
                 "appx/zed_explorer_command_injector.appx",
                 "appx/zed_explorer_command_injector.dll",
                 "arm64/OpenConsole.exe",

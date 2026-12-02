@@ -10,7 +10,7 @@ from typing import Mapping
 
 from .composite_messages import verify_composite_message_occurrence
 from .extract import _platform_modifier_format_source, _title_case_identifier
-from .rust_ast import make_rust_parser, node_text, walk_nodes
+from .rust_ast import iter_rust_files, make_rust_parser, node_text, walk_nodes
 from .rust_strings import parse_rust_string_literal, rust_string_literal
 
 
@@ -1181,8 +1181,8 @@ fn initialization_sequence_label() -> &'static str {
 
     patch(
         "crates/git_ui/src/remote_output.rs",
-        "pending_label = Some(label);",
-        "pending_label = Some(localization::translate_static(label));",
+        "label: hint.label,",
+        "label: localization::translate_static(hint.label),",
     )
     dependency("crates/git_ui/Cargo.toml", "anyhow", "localization")
 
@@ -1673,12 +1673,12 @@ def _plan_post_rewrite_adapters(zed_root: Path, planned: dict[Path, str]) -> Non
                 f"is {len(matches)}, expected 1"
             )
 
-    rust_paths = set((zed_root / "crates").glob("*/src/**/*.rs"))
+    rust_paths = set(iter_rust_files(zed_root))
     rust_paths.update(
         planned_path
         for planned_path in planned
         if planned_path.suffix == ".rs"
-        and _is_crate_source_path(zed_root, planned_path)
+        and planned_path.is_relative_to(zed_root / "crates")
     )
     for rust_path in sorted(rust_paths):
         source = planned.get(rust_path)
@@ -1689,14 +1689,6 @@ def _plan_post_rewrite_adapters(zed_root: Path, planned: dict[Path, str]) -> Non
         rewritten = _rewrite_implicit_format_macros(rewritten)
         if rewritten != source:
             planned[rust_path] = rewritten
-
-
-def _is_crate_source_path(zed_root: Path, path: Path) -> bool:
-    try:
-        parts = path.relative_to(zed_root).parts
-    except ValueError:
-        return False
-    return len(parts) > 3 and parts[0] == "crates" and parts[2] == "src"
 
 
 def _rewrite_nested_format_literals(source: str) -> str:

@@ -913,7 +913,6 @@ WINDOWS_PORTABLE_ENTRIES = (
     "x64",
     "arm64",
     "conpty.dll",
-    "amd_ags_x64.dll",
 )
 WINDOWS_PORTABLE_COMMON_REQUIRED_ENTRIES = (
     "Zed.exe",
@@ -925,7 +924,7 @@ WINDOWS_PORTABLE_COMMON_REQUIRED_ENTRIES = (
     "conpty.dll",
 )
 WINDOWS_PORTABLE_ARCH_REQUIRED_ENTRIES = {
-    "x86_64": ("x64/OpenConsole.exe", "arm64/OpenConsole.exe", "amd_ags_x64.dll"),
+    "x86_64": ("x64/OpenConsole.exe", "arm64/OpenConsole.exe"),
     "aarch64": ("arm64/OpenConsole.exe",),
 }
 

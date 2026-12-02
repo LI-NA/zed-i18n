@@ -94,12 +94,23 @@ class ExtractTests(unittest.TestCase):
             self.assertEqual(entry.kind, "rust_doc_comment")
             self.assertEqual(source.encode()[entry.start_byte:entry.end_byte], entry.source.encode())
 
-    def test_extracts_v1_27_indirect_ui_literals_in_production_only(self) -> None:
+    def test_extracts_indirect_ui_literals_in_production_only(self) -> None:
         cases = [
             (
                 "crates/agent_ui/src/config_options.rs", "render",
-                'let value = if current { "On" } else { "Off" };',
-                {"On", "Off"},
+                'let (action, value) = if current { ("Disable", "On") } else { ("Enable", "Off") };',
+                {"Enable", "Disable", "On", "Off"},
+            ),
+            (
+                "crates/agent_ui/src/conversation_view/thread_view.rs", "render_response_speed_picker",
+                'let row = (Speed::Fast, "Fast", "Faster Responses  •  Higher Usage");',
+                {"Fast", "Faster Responses  •  Higher Usage"},
+            ),
+            (
+                "crates/sidebar/src/sidebar.rs", "render_new_thread_button",
+                'let label = name.map_or_else(|| "Create New Worktree…".to_string(), '
+                '|name| format!("Create New Worktree in {}…", name));',
+                {"Create New Worktree…", "Create New Worktree in {}…"},
             ),
             (
                 "crates/agent_ui/src/conversation_view/subagent_card.rs", "from_reported_state",
@@ -182,8 +193,8 @@ class ExtractTests(unittest.TestCase):
             (
                 "crates/language_models/src/provider/bedrock.rs",
                 ["into_bedrock"],
-                'anyhow::bail!("{model} does not support forced tool use");',
-                {"{model} does not support forced tool use"},
+                'anyhow::bail!("{} does not support forced tool use", model.request_id);',
+                {"{} does not support forced tool use"},
             ),
             (
                 "crates/remote/src/transport/ssh.rs",
@@ -265,8 +276,8 @@ class ExtractTests(unittest.TestCase):
             (
                 "crates/agent_ui/src/conversation_view/thread_view.rs", "render_recoverable_submissions",
                 'match receipt { Some(_) => ("Connection lost".into(), Some("The agent accepted this message, then the connection was lost.".into()), true), '
-                'None => ("Connection lost".into(), Some("The connection was lost before the agent confirmed this message.".into()), true) };',
-                {"Connection lost", "The agent accepted this message, then the connection was lost.", "The connection was lost before the agent confirmed this message."},
+                'None => ("Connection lost".into(), Some("The agent may already have acted on this message. Sending it again could run the same work twice.".into()), true) };',
+                {"Connection lost", "The agent accepted this message, then the connection was lost.", "The agent may already have acted on this message. Sending it again could run the same work twice."},
             ),
             (
                 "crates/agent_servers/src/acp/v2.rs", "apply_new_session_defaults",
@@ -1925,26 +1936,33 @@ fn send() {
         self.assertEqual([item.source for item in compaction], ["Automatic context compaction failed"])
         self.assertEqual(compaction[0].kind, "thread_error_message")
         source = '''
-fn discover() {
+fn parse_model_catalog() {
     anyhow!("OpenCode catalog is missing {provider_key}");
     bail!("OpenCode model metadata did not contain any compatible models");
-    bail!("OpenCode model catalog request timed out");
-    request.with_context(|| format!("requesting OpenCode catalog at {url}"));
-    bail!("OpenCode catalog request to {url} returned {}", response.status());
+}
+'''
+        errors = extract_ui_strings_from_source(source, relative_path="crates/opencode/src/catalog.rs")
+        cache = '''
+fn fetch() {
+    futures::select_biased! { _ = timeout => bail!("model catalog request to {url} timed out"), }
+}
+fn fetch_resource() {
+    request.with_context(|| format!("requesting model catalog at {url}"));
+    bail!("model catalog request to {url} returned {}", response.status());
     log::warn!("Failed to cache OpenCode model catalog: {error:#}");
 }
 '''
-        errors = extract_ui_strings_from_source(
-            source, relative_path="crates/language_models/src/provider/opencode.rs",
+        errors += extract_ui_strings_from_source(
+            cache, relative_path="crates/language_models/src/provider/model_catalog_cache.rs",
         )
         self.assertEqual(
             {item.source for item in errors},
             {
                 "OpenCode catalog is missing {provider_key}",
                 "OpenCode model metadata did not contain any compatible models",
-                "OpenCode model catalog request timed out",
-                "requesting OpenCode catalog at {url}",
-                "OpenCode catalog request to {url} returned {}",
+                "model catalog request to {url} timed out",
+                "requesting model catalog at {url}",
+                "model catalog request to {url} returned {}",
             },
         )
         self.assertEqual({item.kind for item in errors}, {"provider_model_error"})
@@ -3275,7 +3293,8 @@ fn discover() {
                 '    SuccessMessage { message: "Fetch: Already up to date".into(), style };',
                 '    let message = format!("Synchronized with {}", remote.name);',
                 '    let message = "Push: Everything is up-to-date".to_string();',
-                '    let pr_hints = [("Create a pull request", "Create Pull Request")];',
+                '    let hint = PullRequestHint { needle: "Create a pull request", label: "Create Pull Request", kind };',
+                '    let expected = PullRequestLink { label: "Test link label", url, kind };',
                 "}",
             ]
         )

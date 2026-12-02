@@ -318,6 +318,19 @@ class UniversalApplyTests(unittest.TestCase):
             rewritten,
         )
 
+    def test_adapts_implicit_formats_in_crate_root_source_files(self) -> None:
+        self._write_source(
+            "crates/settings_ui/src/pages/tool_permissions_setup.rs",
+            'let page_title = format!("{} Tool", tool.name);',
+        )
+        source = 'fn collision(name: &str) { anyhow!(localization::localized_str!("Already exists: {}"), name); }'
+        path = self._write_source("crates/agent_skills/agent_skills.rs", source)
+        planned = {}
+        apply_universal_module._plan_post_rewrite_adapters(self.zed_root, planned)
+        self.assertIn('anyhow!("{}", {', planned.get(path, source))
+        self.assertIn('localization::format_message(', planned[path])
+        self.assertIn('format!("{}", name)', planned[path])
+
     def test_preserves_anyhow_family_implicit_formatting(self) -> None:
         source = '''fn validate(path: &str, limit: usize) -> anyhow::Result<()> {
     let first = anyhow!(localization::localized_str!("Invalid path {path:?}"));

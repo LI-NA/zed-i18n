@@ -235,14 +235,6 @@ AGENT_COMPACTION_ERROR_SOURCES = {
     "Automatic context compaction failed",
 }
 
-OPENCODE_CATALOG_ERROR_SOURCES = {
-    "OpenCode catalog is missing {provider_key}",
-    "OpenCode model metadata did not contain any compatible models",
-    "OpenCode model catalog request timed out",
-    "requesting OpenCode catalog at {url}",
-    "OpenCode catalog request to {url} returned {}",
-}
-
 AGENT_THREAD_PERMISSION_LABEL_SOURCES = {
     "Allow for this thread",
     "Allow for this subagent",
@@ -510,6 +502,7 @@ SKILL_DELETE_PROMPT_FRAGMENT_SOURCES = {
     "project",
     "used in this project",
     "on this machine",
+    "on the remote machine",
 }
 
 WORKSPACE_DOCK_ARIA_LABEL_SOURCES = {
@@ -565,7 +558,7 @@ LANGUAGE_MODEL_PROVIDER_INLINE_DESCRIPTION_SOURCES = {
     "Sign in to have access to Zed's complete agentic experience with hosted models.",
     "You have access to Zed's hosted models through your Pro subscription.",
     "Your Pro trial includes $5 of GPT Luna and unlimited edit predictions for 14 days from trial start.",
-    "You have access to Zed's hosted models through your Student subscription.",
+    "Your Student subscription includes hosted AI access to GPT Luna.",
     "You have access to Zed's hosted models through your organization.",
     "Zed's hosted models are disabled by your organization's configuration.",
     "You have access to Zed's hosted models through your VIP subscription.",
@@ -1518,6 +1511,8 @@ def _extract_struct_field_occurrence(source_bytes: bytes, node, relative_path: s
 
     rule = STRUCT_FIELD_RULES.get((struct_name, field_name))
     allowed_sources: set[str] | None = None
+    if _is_git_remote_output_path(relative_path) and (struct_name, field_name) == ("PullRequestHint", "label"):
+        rule = ("git_remote_link", "PullRequestHint.label")
     if (
         rule is None
         and _is_context_server_store_path(relative_path)
@@ -2428,7 +2423,43 @@ FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
         ),
     },
     "crates/agent_ui/src/config_options.rs": {
-        "render": ({"On", "Off"}, "label"),
+        "render": ({"On", "Off", "Enable", "Disable", "Unknown"}, "label"),
+        "set_config_option_and_default": ({"Could not change agent option: {error:#}"}, "notification_error"),
+    },
+    "crates/sidebar/src/sidebar.rs": {
+        "render_new_thread_button": ({"Create New Worktree…", "Create New Worktree in {}…"}, "menu_item"),
+    },
+    "crates/git/src/repository.rs": {
+        "directory_name": ({"main worktree"}, "git_worktree_picker_label"),
+    },
+    "crates/git_ui_core/src/worktree_picker.rs": {
+        "load_source_checkout": ({"main worktree"}, "git_worktree_picker_label"),
+        "report_checkout_open_error": ({"worktree switch"}, "status_toast_fragment"),
+    },
+    "crates/git_ui_core/src/worktree_service.rs": {
+        "handle_switch_worktree": ({"worktree switch"}, "status_toast_fragment"),
+    },
+    "crates/sandbox/src/windows_psec.rs": {
+        "launcher_path": (
+            {
+                "could not find the Zed CLI, which starts sandboxed commands",
+                "in a development build, run `cargo build -p cli`",
+            },
+            "sandbox_error_message",
+        ),
+        "check_version_supported": (
+            {"this Windows build does not support Process Security Environment 1.0"},
+            "sandbox_error_message",
+        ),
+        "exports": (
+            {"Process Security Environment is unavailable: processmodel.dll is missing or incomplete"},
+            "sandbox_error_message",
+        ),
+    },
+    "crates/agent_skills/agent_skills.rs": {
+        "write_skill_to_disk": (SKILL_CREATOR_ERROR_SOURCES, "skill_creator_error"),
+        "existing_skill_path_error": (SKILL_CREATOR_ERROR_SOURCES, "skill_creator_error"),
+        "format_skill_file": (SKILL_CREATOR_ERROR_SOURCES, "skill_creator_error"),
     },
     "crates/editor/src/editor.rs": {
         "meta_text": (
@@ -2513,7 +2544,57 @@ FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
         "from_content_block": (NATIVE_CONTENT_ERROR_SOURCES, "thread_error_message"),
     },
     "crates/language_models/src/provider/bedrock.rs": {
-        "into_bedrock": ({"{model} does not support forced tool use"}, "provider_model_error"),
+        "into_bedrock": (
+            {
+                "available_models entry `{}` sets max_output_tokens to 0; the output limit must be positive",
+                "{} does not support forced tool use",
+                "{} cannot accept tool calls in this thread. Choose another model or start a new thread.",
+                "{} cannot accept images in this thread. Choose another model or start a new thread.",
+            },
+            "provider_model_error",
+        ),
+        "reset_auth": ({"Could not delete stored Bedrock credentials: {error:#}"}, "provider_credential_error"),
+        "resolve_cached_request_auth": ({"Amazon Bedrock is not authenticated"}, "provider_credential_error"),
+        "listing_message": (
+            {
+                "Zed keeps the earlier account list, which may be out of date. {error}",
+                "A custom endpoint is configured.",
+                "Zed shows the models that models.dev lists for your Region. {reason}",
+            },
+            "provider_model_error",
+        ),
+    },
+    "crates/bedrock/src/capability_catalog.rs": {
+        "parse_with_cache": ({"parsing the model capability catalog"}, "provider_model_error"),
+        "from_provider": ({"the amazon-bedrock capability catalog contains no usable models"}, "provider_model_error"),
+    },
+    "crates/bedrock/src/model_catalog.rs": {
+        "list_error": (
+            {
+                "{operation} was denied. Listing models requires the `bedrock:{operation}` permission: {details}",
+                "{operation} failed: {details}",
+            },
+            "provider_model_error",
+        ),
+        "list_models": ({"model listing deadline exceeded"}, "provider_model_error"),
+    },
+    "crates/language_models/src/provider/model_catalog_cache.rs": {
+        "fetch": ({"model catalog request to {url} timed out"}, "provider_model_error"),
+        "fetch_resource": (
+            {
+                "requesting model catalog at {url}",
+                "model catalog request to {url} returned {}",
+                "unsupported model catalog content encoding: {encoding}",
+            },
+            "provider_model_error",
+        ),
+        "read_catalog_response": (
+            {
+                "model catalog response exceeds the {RESPONSE_LIMIT_BYTES}-byte limit",
+                "model catalog response is not valid UTF-8",
+            },
+            "provider_model_error",
+        ),
     },
     "crates/remote/src/transport/ssh.rs": {
         "parse_posix": (
@@ -2546,11 +2627,18 @@ FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
                 "Sending…", "Waiting…", "Connection lost", "Failed", "Cancelled", "Message",
                 "The agent accepted this message but hasn't shown it yet.",
                 "The agent accepted this message, then the connection was lost.",
-                "The connection was lost before the agent confirmed this message.",
+                "The agent may already have acted on this message. Sending it again could run the same work twice.",
             },
             "label",
         ),
         "regenerate": ({"The conversation was rewound, but the message became read-only and was not resent."}, "thread_error_message"),
+        "render_response_speed_picker": (
+            {
+                "Standard", "Fast", "Ultrafast", "Default Speed and Usage",
+                "Faster Responses  •  Higher Usage", "Fastest Responses  •  Highest Usage",
+            },
+            "label",
+        ),
     },
     "crates/agent_ui/src/message_editor.rs": {
         "set_source_message": ({"[Unsupported message content — this message cannot be edited or resent]", "\n[Unsupported message content — this message cannot be edited or resent]"}, "thread_error_message"),
@@ -2880,8 +2968,6 @@ def _allowed_literal_rules_for_path(
         rules.append((SUBAGENT_ERROR_SOURCES, "agent_tool_error", "NativeSubagentHandle.error"))
     if relative_path == "crates/agent/src/tools/spawn_agent_tool.rs":
         rules.append((SUBAGENT_RESUME_ERROR_SOURCES, "agent_tool_error", "NativeSubagentHandle.error"))
-    if relative_path == "crates/language_models/src/provider/opencode.rs":
-        rules.append((OPENCODE_CATALOG_ERROR_SOURCES, "provider_model_error", "OpenCode.catalog_error"))
     if _is_agent_thread_view_path(relative_path):
         rules.append(
             (
@@ -5276,12 +5362,6 @@ GIT_REMOTE_OUTPUT_LINE_PATTERNS: tuple[LinePattern, ...] = (
         re.compile(r'("(?:Push: Everything is up-to-date)")\.to_string\(\)'),
         "SuccessMessage.message",
         "git_remote_toast",
-        1,
-    ),
-    LinePattern(
-        re.compile(r'\("[^"]+",\s*("(?:Create Pull Request|Create Merge Request|View Merge Request)")'),
-        "SuccessStyle::PushPrLink.text",
-        "git_remote_link",
         1,
     ),
 )

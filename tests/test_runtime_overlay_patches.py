@@ -250,10 +250,9 @@ class RuntimeOverlayPatchTests(unittest.TestCase):
             "let modal_description = localization::localized_str!",
             self._read("crates/agent_ui/src/agent_configuration/configure_context_server_modal.rs"),
         )
-        self.assertIn(
-            "localization::translate_static(label)",
-            self._read("crates/git_ui/src/remote_output.rs"),
-        )
+        remote_output = self._read("crates/git_ui/src/remote_output.rs")
+        self.assertIn("label: localization::translate_static(hint.label),", remote_output)
+        self.assertIn("remote_line.contains(hint.needle)", remote_output)
         self.assertIn(
             "localization::translate_static(tool.name)",
             self._read("crates/settings_ui/src/pages/tool_permissions_setup.rs"),
