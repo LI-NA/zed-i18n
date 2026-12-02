@@ -1,4 +1,12 @@
 {
+  "Restore All": {
+    "reviewed_in": "LI-NA/zed-i18n#18 (Brazilian contributor; PR body says produced with OpenAI Codex (GPT-6))",
+    "value": "Descartar tudo"
+  },
+  "Restore All Changes": {
+    "reviewed_in": "LI-NA/zed-i18n#18 (Brazilian contributor; PR body says produced with OpenAI Codex (GPT-6))",
+    "value": "Descartar todas as alterações"
+  },
   "Toggle Keystroke search": {
     "reviewed_in": "LI-NA/zed-i18n#16 (Brazilian contributor; PR body says produced with OpenAI Codex)",
     "value": "Alterna a pesquisa por sequência de teclas"
