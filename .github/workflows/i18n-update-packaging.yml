@@ -175,8 +175,7 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/packaging/homebrew" "$tap_parent/homebrew-zed-i18n"
           brew trust li-na/zed-i18n
           brew readall --os=all --arch=all li-na/zed-i18n
-          brew ruby -- tests/check_homebrew_cask.rb \
-            "$tap_parent/homebrew-zed-i18n/Casks/zed-i18n.rb" release-assets/manifest.json
+          brew ruby -- tests/check_homebrew_cask.rb li-na/zed-i18n/zed-i18n release-assets/manifest.json
 
       - name: Commit and push packaging repositories
         run: |

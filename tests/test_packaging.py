@@ -452,7 +452,9 @@ class PackagingWorkflowTests(unittest.TestCase):
         self.assertLess(workflow.index("uv run zed-i18n generate-packaging"), validation)
         self.assertLess(workflow.index("brew trust li-na/zed-i18n"), validation)
         self.assertLess(validation, workflow.index("- name: Commit and push packaging repositories"))
-        contract = workflow.index("brew ruby -- tests/check_homebrew_cask.rb")
+        contract = workflow.index(
+            "brew ruby -- tests/check_homebrew_cask.rb li-na/zed-i18n/zed-i18n release-assets/manifest.json"
+        )
         self.assertLess(validation, contract)
         self.assertLess(contract, workflow.index("- name: Commit and push packaging repositories"))
         self.assertIn(

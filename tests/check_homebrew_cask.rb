@@ -1,11 +1,11 @@
-# Run with: brew ruby -- tests/check_homebrew_cask.rb <cask.rb> <manifest.json>
+# Run with: brew ruby -- tests/check_homebrew_cask.rb <owner/tap/cask> <manifest.json>
 # Loads casks under simulated systems without downloading or installing artifacts.
 require "json"
 require "open3"
 require "cask/cask_loader"
 require "simulate_system"
 
-cask_path = Pathname(ARGV.fetch(0)).expand_path
+cask_name = ARGV.fetch(0)
 manifest = JSON.parse(File.read(ARGV.fetch(1)))
 assets = manifest.fetch("assets").select { |asset| asset["kind"] == "app" }
 universal = assets.any? { |asset| asset["locale"].nil? }
@@ -18,7 +18,7 @@ locales.each do |locale|
     { arm: "aarch64", intel: "x86_64" }.each do |arch, release_arch|
       Homebrew::SimulateSystem.with(os: os, arch: arch) do
         config = Cask::Config.new(explicit: locale ? { languages: [locale] } : {})
-        cask = Cask::CaskLoader.load(cask_path, config: config)
+        cask = Cask::CaskLoader.load(cask_name, config: config)
         expected = assets.find do |asset|
           asset["platform"] == os.to_s && asset["arch"] == release_arch && asset["locale"] == locale
         end
