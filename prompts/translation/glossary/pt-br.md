@@ -43,6 +43,7 @@ Before applying a row, verify the source term's role and `kind` / `code_context`
 | Inline | | Embutido |
 | Issue | GitHub / project tracker | Issue |
 | Keybinding | | Associação de teclas |
+| Keystroke search | keymap editor search mode | Pesquisa por sequência de teclas |
 | Language Server | | Servidor de linguagem |
 | Merge Conflict | | Conflito de merge |
 | Message | | Mensagem |

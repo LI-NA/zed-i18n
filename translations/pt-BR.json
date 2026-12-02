@@ -4635,7 +4635,7 @@
   "Search buffer symbols...": "Pesquisar símbolos do buffer...",
   "Search buffer symbols…": "Pesquisar símbolos do buffer…",
   "Search built-in tools…": "Pesquisar ferramentas integradas…",
-  "Search by Keystrokes": "Pesquisar por teclas",
+  "Search by Keystrokes": "Pesquisar por sequência de teclas",
   "Search calls from `{}`...": "Pesquisar chamadas de `{}`...",
   "Search calls to `{}`...": "Pesquisar chamadas para `{}`...",
   "Search case-sensitively by default.": "Pesquisa diferenciando maiúsculas e minúsculas por padrão.",
