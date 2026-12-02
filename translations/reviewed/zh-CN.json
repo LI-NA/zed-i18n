@@ -1,0 +1,42 @@
+{
+  "Breadcrumbs": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "路径导航"
+  },
+  "Controls the source of document symbols used for outlines and breadcrumbs.": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "控制用于大纲和路径导航的文档符号来源"
+  },
+  "Display the terminal title in breadcrumbs inside the terminal pane.": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "在终端窗格的路径导航中显示终端标题"
+  },
+  "Show breadcrumbs.": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "显示路径导航"
+  },
+  "Toggles breadcrumbs display.": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "切换路径导航显示"
+  },
+  "Use tree-sitter queries to compute document symbols for outlines and breadcrumbs (default).": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "使用 tree-sitter 查询计算用于大纲和路径导航的文档符号（默认）"
+  },
+  "When enabled, use the language server's document symbols for outlines and breadcrumbs instead of tree-sitter.": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "启用后，使用语言服务器的文档符号作为大纲和路径导航，而非 tree-sitter"
+  },
+  "Whether to display breadcrumbs in the editor toolbar.": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "是否在编辑器工具栏中显示路径导航"
+  },
+  "Whether to display the terminal title in breadcrumbs inside the terminal pane.": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "是否在终端窗格内的路径导航中显示终端标题"
+  },
+  "breadcrumbs. When enabled, tree-sitter is not used for document symbols.": {
+    "reviewed_in": "LI-NA/zed-i18n#17 (zh-CN contributor; term follows JetBrains IDE zh-CN; commit co-authored by GitHub Copilot)",
+    "value": "路径导航。启用后，将不使用 tree-sitter 计算文档符号。"
+  }
+}
