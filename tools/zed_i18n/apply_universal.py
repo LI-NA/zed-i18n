@@ -1033,6 +1033,12 @@ fn observe_text(text: &str) {
 
 def _register_const_context_patches(patch, dependency) -> None:
     patch(
+        "crates/agent_ui/src/conversation_view/thread_view.rs",
+        "            (ERROR_MESSAGE, self.upgrade_button(cx).into_any_element())\n        };",
+        "            (ERROR_MESSAGE, self.upgrade_button(cx).into_any_element())\n        };\n"
+        "        let message = localization::translate_static(message);",
+    )
+    patch(
         "crates/which_key/src/pending_bindings.rs",
         '''const HEADER_LABEL: &str = "is waiting for more keys…";''',
         '''fn header_label() -> &'static str {
@@ -1504,6 +1510,8 @@ def _register_thiserror_patches(patch, dependency) -> None:
 # new const/static or #[error] string fails the apply loudly instead of
 # silently shipping English at runtime. Update it together with the patches.
 _EXPECTED_MANUAL_SITES: frozenset[tuple[str, str]] = frozenset({
+    ("crates/agent_ui/src/conversation_view/thread_view.rs", "Your organization is on a Delta plan. Create a new organization to subscribe to Zed."),
+    ("crates/agent_ui/src/conversation_view/thread_view.rs", "You reached your free usage limit. Upgrade to Zed Pro for more prompts."),
     ("crates/which_key/src/pending_bindings.rs", "is waiting for more keys…"),
     ("crates/agent_ui/src/agent_configuration/configure_context_server_modal.rs", "Check the server docs for required arguments and environment variables."),
     ("crates/copilot_ui/src/sign_in.rs", "Copilot Edit Predictions had issues starting. You can try reinstalling it and signing in again."),

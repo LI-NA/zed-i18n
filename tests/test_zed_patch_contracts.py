@@ -15,6 +15,7 @@ from tools.zed_i18n.distribution import apply_distribution_patches, load_distrib
 
 
 PATCH_TARGETS = (
+    "crates/zed/src/main.rs",
     "crates/zed/src/zed.rs",
     "crates/release_channel/src/lib.rs",
     "crates/zed/Cargo.toml",
@@ -115,6 +116,10 @@ class ZedPatchContractTests(unittest.TestCase):
 
         self.assertIn("i18n_build: Option<SharedString>", zed_rs)
         self.assertIn('ReleaseChannel::Stable => "dev.zed-i18n.Zed"', release_channel)
+        self.assertIn(f'ReleaseChannel::Stable => "{config.windows_app_user_id}"', release_channel)
+        main = (self.zed_root / "crates/zed/src/main.rs").read_text(encoding="utf-8")
+        self.assertIn(f'ReleaseChannel::Stable => "{config.product_name}"', main)
+        self.assertIn("cx.set_app_identity(release_channel.app_id(), display_name);", main)
         self.assertIn('identifier = "dev.zed-i18n.Zed"', zed_cargo_toml)
         self.assertIn("get_i18n_release_asset", auto_update)
         self.assertIn(

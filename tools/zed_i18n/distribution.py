@@ -177,9 +177,21 @@ def patch_release_channel(zed_root: Path, config: DistributionConfig) -> None:
     text = _read(path)
     replacements = [
         ('ReleaseChannel::Stable => "Zed-Editor-Stable"', f'ReleaseChannel::Stable => "{config.windows_app_identifier}"'),
+        ('ReleaseChannel::Stable => "ZedIndustries.Zed"', f'ReleaseChannel::Stable => "{config.windows_app_user_id}"'),
         ('ReleaseChannel::Stable => "dev.zed.Zed"', f'ReleaseChannel::Stable => "{config.macos_bundle_id}"'),
     ]
     _write(path, _replace_many(text, replacements, path))
+
+    path = zed_root / "crates" / "zed" / "src" / "main.rs"
+    identity = "cx.set_app_identity(release_channel.app_id(), release_channel.display_name());"
+    branded_identity = (
+        "let display_name = match release_channel {\n"
+        f"            ReleaseChannel::Stable => {_rust_string_literal(config.product_name)},\n"
+        "            channel => channel.display_name(),\n"
+        "        };\n"
+        "        cx.set_app_identity(release_channel.app_id(), display_name);"
+    )
+    _write(path, _replace_many(_read(path), [(identity, branded_identity)], path))
 
 
 def patch_macos_bundle_metadata(zed_root: Path, config: DistributionConfig) -> None:

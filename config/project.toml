@@ -1,4 +1,4 @@
-zed_version = "v1.31.0"
-zed_commit = "d62d34e7670e83f6972ce583a54530bab66e8d9e"
+zed_version = "v1.32.0"
+zed_commit = "53049128656d3c46bf910399794d78b2ae83c10e"
 zed_repository = "https://github.com/zed-industries/zed"
 cache_dir = ".cache/zed"

@@ -97,6 +97,26 @@ class ExtractTests(unittest.TestCase):
     def test_extracts_indirect_ui_literals_in_production_only(self) -> None:
         cases = [
             (
+                "crates/git_ui/src/solo_diff_view.rs", "diff_base_label",
+                'match base { Head => "Uncommitted", Index => "Unstaged", Staged => "Staged" }',
+                {"Uncommitted", "Unstaged", "Staged"},
+            ),
+            (
+                "crates/settings_profile_selector/src/settings_profile_selector.rs", "display_name",
+                'profile.name().unwrap_or("Disabled").to_owned()',
+                {"Disabled"},
+            ),
+            (
+                "crates/dap/src/transport.rs", "read_tcp_proxy_startup",
+                'bail!("TCP debug adapter proxy exited before reporting startup");',
+                {"TCP debug adapter proxy exited before reporting startup"},
+            ),
+            (
+                "crates/project/src/git_store.rs", "get_permalink_to_line",
+                'return Task::ready(Err(anyhow!("no permalink available")));',
+                {"no permalink available"},
+            ),
+            (
                 "crates/agent_ui/src/config_options.rs", "render",
                 'let (action, value) = if current { ("Disable", "On") } else { ("Enable", "Off") };',
                 {"Enable", "Disable", "On", "Off"},
@@ -4689,7 +4709,8 @@ fn group_bindings() {
         source = "\n".join(
             [
                 "fn handle_event(&mut self, used_tools: bool, window: &mut Window, cx: &mut Context<Self>) {",
-                '    self.notify_with_sound("Waiting for tool confirmation", IconName::Info, window, cx);',
+                '    self.notify_for_action("Waiting for tool confirmation", window, cx);',
+                '    self.notify_for_action("Waiting for input", window, cx);',
                 "    self.notify_with_sound(",
                 "        if used_tools {",
                 '            "Finished running tools"',
@@ -4702,6 +4723,7 @@ fn group_bindings() {
                 "    );",
                 '    self.notify_with_sound("Agent stopped due to an error", IconName::Warning, window, cx);',
                 "}",
+                '#[gpui::test] fn test_notification() { view.notify_for_action("Test caption", window, cx); }',
             ]
         )
 
@@ -4715,12 +4737,13 @@ fn group_bindings() {
             set(by_source),
             {
                 "Waiting for tool confirmation",
+                "Waiting for input",
                 "Finished running tools",
                 "New message",
                 "Agent stopped due to an error",
             },
         )
-        self.assertEqual(by_source["Waiting for tool confirmation"].call, "notify_with_sound")
+        self.assertEqual(by_source["Waiting for tool confirmation"].call, "notify_for_action")
         self.assertEqual(by_source["Agent stopped due to an error"].kind, "notification")
 
     def test_extracts_settings_migration_banner_messages(self) -> None:

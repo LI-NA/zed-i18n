@@ -66,6 +66,8 @@ Before applying a row, verify the source term's role and `kind` / `code_context`
 | Prompt | user text-input prompt (enter a value) | Monit |
 | Prompt | verb: request confirmation / ask user | poprosić o potwierdzenie |
 | Provider | AI / model provider | Dostawca |
+| Proxy | Network settings `proxy` title/description and HTTP/HTTPS proxy servers (Copilot proxy doc comments) | Serwer proxy |
+| Proxy | debug adapter stdio-to-TCP relay helper (not a server); indeclinable neuter: `proxy zakończyło` | proxy |
 | Pull | Git command / short UI label / status prefix | Pull |
 | Pull | Git pull action / tooltip / prose | Ściągnij |
 | Pull Request | | Pull request |

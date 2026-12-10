@@ -62,6 +62,8 @@ Before applying a row, verify the source term's role and `kind` / `code_context`
 | Prompt | user text-input prompt (enter a value) | 提示框 |
 | Prompt | verb: request confirmation / ask user | 提示確認 |
 | Provider | AI / model provider | 提供者 |
+| Proxy | Network settings `proxy` title/description (network proxy server) | 代理伺服器 |
+| Proxy | other technical proxies: debug adapter stdio-to-TCP relay helper, Copilot HTTP/HTTPS proxy doc comments; never bare 代理 (= Agent) | Proxy |
 | Pull | Git remote operation | 拉取 |
 | Pull Request | | Pull Request |
 | Push | Git remote operation | 推送 |

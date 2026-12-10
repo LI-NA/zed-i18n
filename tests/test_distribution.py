@@ -77,11 +77,20 @@ pub fn app_identifier() -> &'static str {
 
 impl ReleaseChannel {
     pub fn app_id(&self) -> &'static str {
-        match self {
-            ReleaseChannel::Stable => "dev.zed.Zed",
+        if cfg!(target_os = "windows") {
+            match self {
+                ReleaseChannel::Stable => "ZedIndustries.Zed",
+            }
+        } else {
+            match self {
+                ReleaseChannel::Stable => "dev.zed.Zed",
+            }
         }
     }
 }
+""",
+            "crates/zed/src/main.rs": """
+        cx.set_app_identity(release_channel.app_id(), release_channel.display_name());
 """,
             "crates/zed/Cargo.toml": """
 [package.metadata.bundle-stable]
@@ -308,6 +317,7 @@ fn app_menus() -> Vec<Menu> {
             release_channel,
         )
         self.assertIn('ReleaseChannel::Stable => "dev.zed-i18n.Zed"', release_channel)
+        self.assertIn('ReleaseChannel::Stable => "ZedI18n.Zed"', release_channel)
         self.assertIn('identifier = "dev.zed-i18n.Zed"', cargo_toml)
         self.assertIn('name = "Zed i18n"', cargo_toml)
         self.assertIn('$appId = "{{48948123-2766-49EA-9C78-31B8096DE3D6}"', bundle_windows)

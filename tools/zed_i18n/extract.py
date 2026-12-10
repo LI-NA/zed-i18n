@@ -552,7 +552,10 @@ LANGUAGE_MODEL_PROVIDER_INLINE_TITLE_SOURCES = {
     "Configure SuperGrok",
 }
 
+DELTA_PLAN_DESCRIPTION = "Your organization is on a Delta plan. Create a new organization to subscribe to Zed."
+
 LANGUAGE_MODEL_PROVIDER_INLINE_DESCRIPTION_SOURCES = {
+    DELTA_PLAN_DESCRIPTION,
     "Sign in with your ChatGPT Plus or Pro subscription to use OpenAI models in Zed's agent.",
     "Sign in with your SuperGrok subscription to use Grok models in Zed's agent.",
     "Sign in to have access to Zed's complete agentic experience with hosted models.",
@@ -1261,6 +1264,8 @@ def _contextual_rules_for_call(call: str, relative_path: str) -> tuple[tuple[int
         canonical, "notify_with_sound"
     ):
         return ((0, "notification", "notify_with_sound"),)
+    if _is_agent_conversation_view_path(relative_path) and canonical == "self.notify_for_action":
+        return ((0, "notification", "notify_for_action"),)
     if _is_settings_ui_root_path(relative_path) and canonical == "banner":
         return (
             (0, "settings_warning_banner", "settings_warning_banner"),
@@ -2413,6 +2418,24 @@ NATIVE_CONTENT_ERROR_SOURCES = {
 }
 
 FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
+    "crates/dap/src/transport.rs": {
+        "StdioTransport::start": (
+            {"Timed out waiting for the TCP debug adapter proxy for {address}"},
+            "workspace_error_message",
+        ),
+        "read_tcp_proxy_startup": (
+            {
+                "TCP debug adapter proxy exited before reporting startup",
+                "Invalid TCP debug adapter proxy startup response",
+                "{error:#}\nStartup stderr:\n{stderr}",
+            },
+            "workspace_error_message",
+        ),
+    },
+    "crates/project/src/git_store.rs": {
+        "get_permalink_to_line": ({"no permalink available"}, "workspace_error_message"),
+        "get_file_permalink": ({"no permalink available"}, "workspace_error_message"),
+    },
     "crates/zed/src/main.rs": {
         "restore_errors_message": (
             {
@@ -2430,6 +2453,7 @@ FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
         "render_new_thread_button": ({"Create New Worktree…", "Create New Worktree in {}…"}, "menu_item"),
     },
     "crates/git/src/repository.rs": {
+        "RealGitRepository::new": ({"no git binary found in PATH"}, "workspace_error_message"),
         "directory_name": ({"main worktree"}, "git_worktree_picker_label"),
     },
     "crates/git_ui_core/src/worktree_picker.rs": {
@@ -2619,6 +2643,13 @@ FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
         "probe_environment_posix": ({"determining remote environment"}, "workspace_error_message"),
     },
     "crates/agent_ui/src/conversation_view/thread_view.rs": {
+        "render_zed_payment_required_error": (
+            {
+                "You reached your free usage limit. Upgrade to Zed Pro for more prompts.",
+                DELTA_PLAN_DESCRIPTION,
+            },
+            "thread_error_message",
+        ),
         "subagent_label": ({"Subagent"}, "label"),
         "session_participant_label": ({"Main Agent"}, "label"),
         "submission_text_parts": ({"[Resource attachment]", "[Image attachment]", "[Audio attachment]", "[Unsupported attachment]"}, "label"),
@@ -2673,6 +2704,12 @@ FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
         ),
         "revert_entries": ({"Trash ", "Trash", "changes", "unstaged changes", "Are you sure you want to restore ", "Restore File", "Are you sure you want to discard {changes} to ", "Discard Changes", "Discard {changes} to {tracked_count} files?", "Discard", "Trash {untracked_count} files?", "Discard {changes} to {tracked_count} files and trash {untracked_count} files?", "Discard and Trash", "Failed to revert changes"}, "prompt_message"),
         "build_context_menu": ({"File", "Files"}, "label"),
+    },
+    "crates/git_ui/src/solo_diff_view.rs": {
+        "diff_base_label": ({"Uncommitted", "Unstaged", "Staged"}, "label"),
+    },
+    "crates/settings_profile_selector/src/settings_profile_selector.rs": {
+        "display_name": ({"Disabled"}, "label"),
     },
     "crates/tabular_data_preview/src/parser.rs": {
         "parse_in_background": ({"Preview requires a single file"}, "input_error"),

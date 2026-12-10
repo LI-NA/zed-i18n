@@ -62,6 +62,8 @@ Before applying a row, verify the source term's role and `kind` / `code_context`
 | Prompt | user text-input prompt (enter a value) | Girdi istemi |
 | Prompt | verb: request confirmation / ask user | onay istemek |
 | Provider | AI / model provider | Sağlayıcı |
+| Proxy | Network settings `proxy` title/description (network proxy server) | Ara Sunucu |
+| Proxy | other technical proxies: debug adapter stdio-to-TCP relay helper, Copilot HTTP/HTTPS proxy doc comments | proxy |
 | Pull | Git command / short UI label / status prefix | Pull |
 | Pull | Git pull action / tooltip / prose | Çek |
 | Pull Request | | Çekme isteği |

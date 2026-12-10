@@ -62,6 +62,8 @@ Before applying a row, verify the source term's role and `kind` / `code_context`
 | Prompt | dialog / user input prompt | Диалог ввода |
 | Prompt | verb: request confirmation / ask user | запросить подтверждение |
 | Provider | AI / model provider | Поставщик |
+| Proxy | Network settings `proxy` title/description (network proxy server) | Прокси-сервер |
+| Proxy | debug adapter stdio-to-TCP relay helper (not a server) | прокси |
 | Pull | Git command / short UI label / status prefix | Pull |
 | Pull | Git pull action / tooltip / prose | вытянуть |
 | Pull Request | | Пулл-реквест |

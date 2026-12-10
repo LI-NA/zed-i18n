@@ -13,6 +13,7 @@ PATCH_TARGETS = (
     "crates/auto_update_helper/src/auto_update_helper.rs",
     "crates/agent_ui/Cargo.toml",
     "crates/agent_ui/src/agent_configuration/configure_context_server_modal.rs",
+    "crates/agent_ui/src/conversation_view/thread_view.rs",
     "crates/agent_ui/src/agent_panel.rs",
     "crates/collab/tests/integration/integration_tests.rs",
     "crates/copilot_ui/Cargo.toml",
@@ -250,6 +251,8 @@ class RuntimeOverlayPatchTests(unittest.TestCase):
             "let modal_description = localization::localized_str!",
             self._read("crates/agent_ui/src/agent_configuration/configure_context_server_modal.rs"),
         )
+        payment_callout = self._read("crates/agent_ui/src/conversation_view/thread_view.rs")
+        self.assertIn("let message = localization::translate_static(message);", payment_callout)
         remote_output = self._read("crates/git_ui/src/remote_output.rs")
         self.assertIn("label: localization::translate_static(hint.label),", remote_output)
         self.assertIn("remote_line.contains(hint.needle)", remote_output)
