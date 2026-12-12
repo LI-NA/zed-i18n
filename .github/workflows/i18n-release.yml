@@ -303,6 +303,7 @@ jobs:
             --env "ARCH=${{ matrix.arch }}" \
             --env "BUNDLE_TARGET=${{ matrix.bundle_target }}" \
             --env "DIST_DIR=dist" \
+            --env "ZED_I18N_SHARD_CHECKSUMS=1" \
             --env "DISTRIBUTION_PATCHES_ENABLED=$DISTRIBUTION_PATCHES_ENABLED" \
             --env "ZED_I18N_RELEASE_TAG=$ZED_I18N_RELEASE_TAG" \
             --env "ZED_I18N_REPOSITORY=$ZED_I18N_REPOSITORY" \
@@ -401,6 +402,8 @@ jobs:
 
       - name: Build localized artifacts
         shell: bash
+        env:
+          ZED_I18N_SHARD_CHECKSUMS: "1"
         run: |
           distribution_args=()
           if [[ "$DISTRIBUTION_PATCHES_ENABLED" == "true" ]]; then
@@ -487,6 +490,8 @@ jobs:
 
       - name: Build localized artifacts
         shell: bash
+        env:
+          ZED_I18N_SHARD_CHECKSUMS: "1"
         run: |
           distribution_args=()
           if [[ "$DISTRIBUTION_PATCHES_ENABLED" == "true" ]]; then
@@ -556,6 +561,20 @@ jobs:
           pattern: zed-i18n-*
           merge-multiple: true
 
+      - name: Verify downloaded shard checksums
+        working-directory: release-artifacts
+        run: |
+          set -euo pipefail
+          for asset in *; do
+            [[ "$asset" == *.sha256 ]] && continue
+            actual="$(sha256sum -- "$asset")"
+            if [[ ! -f "$asset.sha256" || "$actual" != "$(< "$asset.sha256")" ]]; then
+              echo "Missing or mismatched build checksum for $asset" >&2
+              exit 1
+            fi
+            rm -- "$asset.sha256"
+          done
+
       - name: Build Debian packages
         env:
           INPUT_RELEASE_TAG: ${{ inputs.release_tag || '' }}
@@ -571,7 +590,14 @@ jobs:
           debs=(release-artifacts/*.deb)
           for deb in "${debs[@]}"; do
             dpkg-deb --info "$deb" >/dev/null
-            dpkg-deb --contents "$deb" >/dev/null
+            # Check the generated package's own file hashes in one decompression pass.
+            (
+              unpack="$(mktemp -d)"
+              trap 'rm -rf -- "$unpack"' EXIT
+              dpkg-deb --raw-extract "$deb" "$unpack"
+              cd "$unpack"
+              md5sum --check --strict --quiet DEBIAN/md5sums
+            )
           done
           echo "Validated ${#debs[@]} Debian packages with dpkg-deb"
 
@@ -639,6 +665,17 @@ jobs:
           name: zed-i18n-release-assets
           path: release-artifacts
 
+      - name: Validate artifact payload
+        working-directory: release-artifacts
+        run: |
+          set -euo pipefail
+          jq -r '.assets[] | "\(.sha256)  \(.name)"' manifest.json | sort -u > ../manifest-checksums.txt
+          sort SHA256SUMS.txt | diff -u ../manifest-checksums.txt -
+          sha256sum --check SHA256SUMS.txt --strict
+          # Every payload to be uploaded must be covered, including in per-language builds.
+          find . -maxdepth 1 -type f ! -name manifest.json ! -name SHA256SUMS.txt ! -name release-notes.md -printf '%f\n' | sort > ../payload-names.txt
+          jq -r '.assets[].name' manifest.json | sort -u | diff -u ../payload-names.txt -
+
       - name: Upload to draft GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -679,11 +716,14 @@ jobs:
           INPUT_RELEASE_TAG: ${{ inputs.release_tag || '' }}
         run: |
           RELEASE_TAG="${INPUT_RELEASE_TAG:-$GITHUB_REF_NAME}"
-          find release-artifacts -maxdepth 1 -type f -printf '%f\n' | sort > expected-assets.txt
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | sort > actual-assets.txt
+          set -euo pipefail
+          (cd release-artifacts && { cat SHA256SUMS.txt; sha256sum manifest.json SHA256SUMS.txt; }) \
+            | sed 's/^/sha256:/' | sort > expected-assets.txt
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+            -q '.assets[] | "\(.digest)  \(.name)"' | sort > actual-assets.txt
           missing="$(comm -23 expected-assets.txt actual-assets.txt)"
           if [[ -n "$missing" ]]; then
-            echo "Missing release assets:"
+            echo "Missing release assets or mismatched SHA-256 digests:"
             echo "$missing"
             exit 1
           fi

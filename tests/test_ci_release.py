@@ -1,12 +1,17 @@
-import json
+import hashlib
 import io
+import json
+import lzma
+import os
+import shutil
+import struct
 import subprocess
+import unittest
+import zipfile
+import zlib
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
-import shutil
-import unittest
-from pathlib import Path
-import zipfile
 
 from tools.zed_i18n.ci_release import (
     app_source_path,
@@ -15,6 +20,7 @@ from tools.zed_i18n.ci_release import (
     bundle_env,
     classify_asset,
     configure_github_rust_cache_env,
+    copy_asset,
     create_windows_portable_zip,
     disk_summary_entries,
     expected_app_asset_names,
@@ -24,6 +30,7 @@ from tools.zed_i18n.ci_release import (
     github_matrix_outputs,
     list_translation_languages,
     MACOS_TRANSIENT_BUNDLE_ERRORS,
+    patch_linux_remote_server_build,
     patch_remote_server_build,
     patch_macos_dmg_create_transient_retries,
     patch_macos_bundle_transient_retries,
@@ -33,7 +40,9 @@ from tools.zed_i18n.ci_release import (
     runner_override_env_name,
     SIGNING_ENV_VARS,
     select_platforms,
+    verify_windows_installer,
     windows_signing_env_complete,
+    windows_portable_required_entries,
 )
 from tools.zed_i18n.distribution import DistributionConfig
 
@@ -96,6 +105,18 @@ function download_git() {
     rm -rf "$tmp_dir"
 }
 '''.lstrip()
+
+
+MACOS_DMG_FIXTURE = r'''
+        hdiutil create -volname Zed -srcfolder "${dmg_source_directory}" -ov -format UDZO "${dmg_file_path}"
+        rm ${dmg_source_directory}/Applications
+        echo "Adding license agreement to DMG"
+        npm install --global dmg-license minimist
+        dmg-license script/terms/terms.json "${dmg_file_path}"
+        if [[ $can_code_sign = true ]]; then
+            "${xcode_bin_dir_path}/stapler" staple "${dmg_file_path}"
+        fi
+'''
 
 
 class CiReleaseTests(unittest.TestCase):
@@ -818,6 +839,68 @@ class CiReleaseTests(unittest.TestCase):
                 self.temp_root / "target" / "Zed-aarch64.zip",
             )
 
+    def test_windows_zip_rejects_changed_contents_even_with_valid_crc(self) -> None:
+        for name in windows_portable_required_entries("aarch64"):
+            path = self.temp_root / "inno" / "aarch64" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"original")
+        original_write = zipfile.ZipFile.write
+
+        def corrupt(archive, source, name):
+            if name == "Zed.exe":
+                archive.writestr(name, bytes(8))
+            else:
+                original_write(archive, source, name)
+
+        with patch.object(zipfile.ZipFile, "write", corrupt):
+            with self.assertRaisesRegex(ValueError, "Zed.exe"):
+                create_windows_portable_zip(self.temp_root, "aarch64", self.temp_root / "app.zip")
+
+    def test_collection_rejects_empty_and_corrupt_copies(self) -> None:
+        source = self.temp_root / "app.dmg"
+        dist = self.temp_root / "dist"
+        source.touch()
+        with self.assertRaisesRegex(ValueError, "empty"):
+            copy_asset(source, dist, "app.dmg")
+        source.write_bytes(b"good")
+        with patch("shutil.copy2", side_effect=lambda src, dst: dst.write_bytes(b"oops")):
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                copy_asset(source, dist, "app.dmg")
+        self.assertFalse((dist / "app.dmg").exists())
+        with patch.dict(os.environ, {"ZED_I18N_SHARD_CHECKSUMS": "1"}):
+            copy_asset(source, dist, "app.dmg")
+        self.assertEqual(
+            (dist / "app.dmg.sha256").read_bytes(),
+            hashlib.sha256(b"good").hexdigest().encode() + b"  app.dmg\n",
+        )
+
+    def test_inno_setup_detects_truncation_and_corruption_without_installing(self) -> None:
+        installer = self.temp_root / "setup.exe"
+        for entry in windows_portable_required_entries("aarch64"):
+            path = self.temp_root / entry
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"input")
+        stream = lzma.compress(b"input" * 1000, format=lzma.FORMAT_ALONE)
+        payload = b"zlb\x1a" + stream[:5] + stream[13:]
+        data = 2 + 64
+        metadata = data + len(payload)
+        table = b"rDlPtS\xcd\xe6\xd7\x7b\x0b\x2a" + struct.pack(
+            "<IQQIIQQI", 2, metadata + 25, metadata + 21, 0, 0, metadata, data, 0
+        )
+        header = b"MZ" + table + struct.pack("<I", zlib.crc32(table))
+        image = header + payload + b"Inno Setup Setup Data" + b"stub"
+        with patch.dict(os.environ, {"AZURE_TENANT_ID": ""}):
+            installer.write_bytes(image)
+            verify_windows_installer(installer, self.temp_root, "aarch64")
+            for broken in (
+                image[:-1],
+                image[:25] + bytes(10) + image[35:],
+                image[:data + 9] + bytes(len(payload) - 9) + image[metadata:],
+            ):
+                installer.write_bytes(broken)
+                with self.assertRaises((ValueError, lzma.LZMAError)):
+                    verify_windows_installer(installer, self.temp_root, "aarch64")
+
     def test_build_universal_rewrites_runtime_before_distribution_patches(self) -> None:
         self.write_translation("ko-KR")
         (self.temp_root / "manifest").mkdir()
@@ -1112,6 +1195,16 @@ class CiReleaseTests(unittest.TestCase):
             release_workflow.index(publish_command),
         )
         self.assertNotIn("--draft=false", restore_workflow)
+        for workflow in (release_workflow, restore_workflow):
+            self.assertLess(workflow.index("sha256sum --check"), workflow.index("gh release upload"))
+            self.assertIn(r'"\(.sha256)  \(.name)"', workflow)
+            self.assertIn(r'"\(.digest)  \(.name)"', workflow)
+            self.assertIn("sha256sum manifest.json SHA256SUMS.txt", workflow)
+        self.assertEqual(release_workflow.count("ZED_I18N_SHARD_CHECKSUMS"), 3)
+        self.assertLess(
+            release_workflow.index("Verify downloaded shard checksums"),
+            release_workflow.index("ci_release build-debs"),
+        )
 
     def test_release_workflow_attests_release_artifacts(self) -> None:
         workflow = (Path.cwd() / ".github" / "workflows" / "i18n-release.yml").read_text(
@@ -1518,9 +1611,9 @@ fi
 fi
 '''
 
-        patch_remote_server_build(self.temp_root, "linux")
+        patch_linux_remote_server_build(script)
         self.assertEqual(script.read_text(encoding="utf-8"), expected)
-        patch_remote_server_build(self.temp_root, "linux")
+        patch_linux_remote_server_build(script)
         self.assertEqual(script.read_text(encoding="utf-8"), expected)
 
     def test_remote_server_patch_rejects_unrecognized_binary_steps(self) -> None:
@@ -1563,6 +1656,7 @@ fi
 cargo --config .cargo/bundle-config.toml build --release --target "${remote_server_triple}" --package remote_server
 llvm-objcopy --only-keep-debug "${target_dir}/${remote_server_triple}/release/remote-server" "${target_dir}/${remote_server_triple}/release/remote-server.dbg"
 llvm-objcopy --strip-debug --discard-all "${target_dir}/${remote_server_triple}/release/remote-server" "${temp_dir}/remote_server"
+tar -czvf "${target_dir}/release/$archive" -C ${temp_dir} "zed$suffix.app"
 gzip -f --stdout --best "${temp_dir}/remote_server" > "${target_dir}/zed-remote-server-linux-${arch}.gz"
 """.lstrip(),
             encoding="utf-8",
@@ -1582,7 +1676,7 @@ cargo --config .cargo/bundle-config.toml build ${build_flag} ${remote_server_fea
 """ + MACOS_GIT_DOWNLOAD_FIXTURE + """
 
 function sign_app_binaries() {
-        hdiutil create -volname Zed -srcfolder "${dmg_source_directory}" -ov -format UDZO "${dmg_file_path}"
+""" + MACOS_DMG_FIXTURE + """
 }
 function extract_debug_symbols() {
     if ! dsymutil --flat "target/${target_triple}/${target_dir}/remote-server" 2> target/dsymutil.log; then
@@ -1664,8 +1758,7 @@ ZipZedAndItsFriendsDebug
 set -euo pipefail
 function sign_app_binaries() {
     echo "Creating final DMG at ${dmg_file_path} using ${dmg_source_directory}"
-        hdiutil create -volname Zed -srcfolder "${dmg_source_directory}" -ov -format UDZO "${dmg_file_path}"
-    echo "Adding license agreement to DMG"
+""" + MACOS_DMG_FIXTURE + """
 }
 """.lstrip(),
             encoding="utf-8",
@@ -1702,7 +1795,7 @@ function sign_app_binaries() {
 #!/usr/bin/env bash
 set -euo pipefail
 function sign_app_binaries() {
-        hdiutil create -volname Zed -srcfolder "${dmg_source_directory}" -ov -format UDZO "${dmg_file_path}"
+""" + MACOS_DMG_FIXTURE + """
 }
 """.lstrip(),
             encoding="utf-8",
@@ -1713,6 +1806,106 @@ function sign_app_binaries() {
         patch_macos_dmg_create_transient_retries(script)
 
         self.assertEqual(script.read_text(encoding="utf-8"), once)
+
+    def test_macos_dmg_checks_licensed_image_and_retries_only_packaging(self) -> None:
+        bash = shutil.which("bash") if os.name != "nt" else shutil.which(
+            "bash.exe", path=str(Path(os.environ["ProgramFiles"]) / "Git" / "bin")
+        )
+        if not bash:
+            self.skipTest("Bash is required for the macOS bundle harness")
+        script = self.temp_root / "bundle-mac"
+        # Run the patched shell with real hashing and stand-ins for macOS tools.
+        script.write_text(r'''
+set -euo pipefail
+export PATH="/usr/bin:$PATH"
+export TMPDIR="$PWD"
+can_code_sign=false
+if [[ "$scenario" == signed ]]; then
+    can_code_sign=true
+    xcode_bin_dir_path="$PWD"
+    printf '#!/bin/sh\necho stapled >> "$2"\n' > stapler
+    chmod +x stapler
+fi
+bundle_name="Zed i18n.app"
+dmg_source_directory=stage
+dmg_file_path=app.dmg
+mkdir -p "stage/$bundle_name/Contents/MacOS"
+for exe in zed cli git; do
+    printf 'original' > "stage/$bundle_name/Contents/MacOS/$exe"
+    chmod +x "stage/$bundle_name/Contents/MacOS/$exe"
+done
+function sleep() { :; }
+function ln() { touch "$3"; }
+function npm() { echo npm; }
+function dmg-license() { echo licensed >> "$2"; }
+function codesign() {
+    echo "codesign ${!#}"
+    [[ "$*" == *"--verify --deep --strict"* ]] || return 1
+    if [[ "${!#}" == stage/* ]]; then [[ "$scenario" != source ]]; else [[ "$scenario" != signature ]]; fi
+}
+if ! command -v shasum >/dev/null; then
+    function shasum() { shift 2; sha256sum "$@"; }
+fi
+function hdiutil() {
+    case "$1" in
+        create)
+            echo created >> attempts
+            [[ "$scenario" != create ]] || return 2
+            echo image > "$dmg_file_path"
+            ;;
+        attach)
+            [[ "$scenario" != mount ]] || return 1
+            echo attached
+            [[ "$*" == *-readonly* ]] && grep -q licensed "$dmg_file_path" || return 1
+            if grep -q stapled "$dmg_file_path"; then echo "checked stapled image"; fi
+            while [[ "$1" != -mountpoint ]]; do shift; done
+            cp -R "stage/$bundle_name" "$2/"
+            if [[ "$scenario" == corrupt || ( "$scenario" == transient && $(wc -l < attempts) -eq 1 ) ]]; then
+                printf 'damaged!' > "$2/$bundle_name/Contents/MacOS/zed"
+            fi
+            ;;
+        detach) echo detached; rm -r "$2/$bundle_name" ;;
+        info) : ;;
+        *) return 1 ;;
+    esac
+}
+function sign_app_binaries() {
+''' + MACOS_DMG_FIXTURE + r'''
+}
+sign_app_binaries
+echo collected
+''', encoding="utf-8")
+        patch_macos_dmg_create_transient_retries(script)
+        for scenario, attempts, mounts, success in (
+            ("ok", 1, 1, True),
+            ("signed", 1, 2, True),
+            ("source", 0, 0, False),
+            ("transient", 2, 2, True),
+            ("corrupt", 3, 3, False),
+            ("signature", 3, 3, False),
+            ("create", 3, 0, False),
+            ("mount", 3, 0, False),
+        ):
+            with self.subTest(scenario=scenario):
+                folder = self.temp_root / scenario
+                folder.mkdir()
+                result = subprocess.run(
+                    [bash, "-s"], input=script.read_text(encoding="utf-8"),
+                    cwd=folder, env={**os.environ, "scenario": scenario},
+                    capture_output=True, text=True, timeout=30,
+                )
+                log = result.stdout + result.stderr
+                self.assertEqual(result.returncode == 0, success, log)
+                self.assertEqual("collected" in log, success, log)
+                count = folder / "attempts"
+                self.assertEqual(len(count.read_text().splitlines()) if count.exists() else 0, attempts, log)
+                self.assertEqual(log.count("attached"), mounts, log)
+                self.assertEqual(log.count("detached"), mounts, log)
+                self.assertEqual(log.count("npm"), int(attempts > 0), log)
+                self.assertEqual("checked stapled image" in log, scenario == "signed", log)
+                self.assertEqual(log.count("codesign stage/"), 1, log)
+                self.assertEqual((folder / "app.dmg").exists(), success, log)
+                self.assertFalse(list(folder.glob("tmp.*")), log)
 
     def test_macos_bundle_retry_patch_fails_when_hdiutil_target_changes(self) -> None:
         script = self.temp_root / "bundle-mac"

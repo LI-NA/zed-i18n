@@ -6,16 +6,19 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 import hashlib
 import json
+import lzma
 import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
 import tomllib
-from typing import Iterable
+from typing import Iterable, Mapping
 import zipfile
+import zlib
 
 from .apply import apply_translations
 from .apply_universal import apply_universal
@@ -96,7 +99,7 @@ MACOS_TRANSIENT_BUNDLE_ERRORS: tuple[str, ...] = ()
 STREAMED_COMMAND_TAIL_LINES = 1000
 
 
-def windows_signing_env_complete(env: dict[str, str]) -> bool:
+def windows_signing_env_complete(env: Mapping[str, str]) -> bool:
     return all(env.get(name) for name in SIGNING_ENV_VARS)
 
 
@@ -401,7 +404,9 @@ def prepare_windows_bundle_script(zed_root: Path) -> None:
 
 def patch_remote_server_build(zed_root: Path, platform: str) -> None:
     if platform == "linux":
-        patch_linux_remote_server_build(zed_root / "script" / "bundle-linux")
+        bundle_linux = zed_root / "script" / "bundle-linux"
+        patch_linux_remote_server_build(bundle_linux)
+        patch_linux_archive_integrity(bundle_linux)
     elif platform == "macos":
         bundle_macos = zed_root / "script" / "bundle-mac"
         patch_macos_remote_server_build(bundle_macos)
@@ -478,6 +483,25 @@ def patch_linux_remote_server_build(path: Path) -> None:
         ]
         raise ValueError(f"failed to remove Linux remote_server build steps: {remaining}")
     path.write_text(script, encoding="utf-8")
+
+
+def patch_linux_archive_integrity(path: Path) -> None:
+    # The stripped staging tree is deleted by the script's EXIT trap. Use GNU
+    # tar's byte comparison while it is still available, without unpacking to disk.
+    script = path.read_text(encoding="utf-8")
+    create = 'tar -czvf "${target_dir}/release/$archive" -C ${temp_dir} "zed$suffix.app"'
+    compare = r'''for binary in "$zed_dir/libexec/zed-editor" "$zed_dir/bin/zed"; do
+    if [[ ! -s "$binary" || ! -x "$binary" ]]; then
+        echo "Missing, empty or non-executable Linux binary: $binary" >&2
+        exit 1
+    fi
+done
+(cd "$temp_dir" && find "zed$suffix.app" -print0) |
+    tar --compare -zf "${target_dir}/release/$archive" -C "$temp_dir" --no-recursion --null -T -'''
+    if script.count(create) != 1:
+        raise ValueError(f"expected one Linux tar creation target in {path}")
+    if compare not in script:
+        path.write_text(script.replace(create, create + "\n" + compare), encoding="utf-8")
 
 
 def patch_macos_remote_server_build(path: Path) -> None:
@@ -650,18 +674,29 @@ function cleanup_dmg_create_retry_state() {
         hdiutil detach "$device" -force || true
     done
 
-    for volume in "/Volumes/Zed" "/Volumes/Zed 1"; do
-        if [[ -e "$volume" ]]; then
-            hdiutil detach "$volume" -force || true
-        fi
-    done
     rm -f "${source_directory}/Applications" || true
     rm -f "$file_path" || true
 }
 
+verify_dmg_payload() (
+    # Scope the EXIT trap to this mount. The caller may already have a keychain trap.
+    local file_path=$1 bundle_name=$2 expected=$3 mount_dir
+    mount_dir=$(mktemp -d) || exit 1
+    trap 'rmdir "$mount_dir" 2>/dev/null || true' EXIT
+    # The packaged image includes a license prompt. Never let it read CI stdin.
+    hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount_dir" "$file_path" <<< Y || exit 1
+    trap 'hdiutil detach "$mount_dir" || hdiutil detach "$mount_dir" -force || exit 1
+          rmdir "$mount_dir" 2>/dev/null || true' EXIT
+    local app="$mount_dir/$bundle_name"
+    (cd "$app/Contents/MacOS" && shasum -a 256 --check <<< "$expected") || exit 1
+    codesign --verify --deep --strict --verbose=2 "$app" || exit 1
+    echo "Verified DMG payload and code signature: $file_path"
+)
+
 function create_dmg_with_retry() {
     local source_directory=$1
     local file_path=$2
+    local bundle_name=$3 expected=$4
     local create_output=""
     local rc=0
 
@@ -672,18 +707,25 @@ function create_dmg_with_retry() {
 
         if create_output="$(hdiutil create -volname Zed -srcfolder "${source_directory}" -ov -format UDZO "${file_path}" 2>&1)"; then
             printf "%s\n" "$create_output"
-            return 0
+            rm -f "${source_directory}/Applications"
+            echo "Adding license agreement to DMG"
+            if dmg-license script/terms/terms.json "$file_path" &&
+                verify_dmg_payload "$file_path" "$bundle_name" "$expected"; then
+                return 0
+            else
+                rc=$?
+            fi
         else
             rc=$?
+            printf "%s\n" "$create_output" >&2
         fi
 
-        printf "%s\n" "$create_output" >&2
+        echo "DMG packaging or integrity check failed (attempt $attempt of 3)" >&2
         cleanup_dmg_create_retry_state "$source_directory" "$file_path"
         if [[ "$attempt" = "3" ]]; then
             return "$rc"
         fi
 
-        echo "Detected retryable hdiutil create failure"
         sleep 10
         echo "Retrying hdiutil create after cleanup (attempt $((attempt + 1)) of 3)"
     done
@@ -768,7 +810,10 @@ function download_git() {
 
 def patch_macos_dmg_create_transient_retries(path: Path) -> None:
     script = path.read_text(encoding="utf-8")
-    retry_call = 'create_dmg_with_retry "${dmg_source_directory}" "${dmg_file_path}"'
+    retry_call = (
+        'create_dmg_with_retry "${dmg_source_directory}" "${dmg_file_path}" '
+        '"$bundle_name" "$expected_hashes"'
+    )
     if "function create_dmg_with_retry()" in script:
         if retry_call not in script:
             raise ValueError(f"macOS DMG retry helper exists without call site in {path}")
@@ -785,7 +830,38 @@ def patch_macos_dmg_create_transient_retries(path: Path) -> None:
     )
     if script.count(hdiutil_call) != 1:
         raise ValueError(f"expected one hdiutil create target in {path}")
-    script = script.replace(hdiutil_call, f"        {retry_call}", 1)
+    # Capture the signed originals once. Retrying a bad source cannot repair it.
+    # Only image creation, license injection and the mounted check are retried.
+    license_call = '        dmg-license script/terms/terms.json "${dmg_file_path}"'
+    install = "        npm install --global dmg-license minimist"
+    staple = '            "${xcode_bin_dir_path}/stapler" staple "${dmg_file_path}"'
+    if any(script.count(line) != 1 for line in (license_call, install, staple)):
+        raise ValueError(f"expected macOS DMG license and stapler targets in {path}")
+    start = script.index(hdiutil_call)
+    end = script.index(license_call) + len(license_call)
+    commands = [
+        line.strip() for line in script[start:end].splitlines()
+        if line.strip() and not line.lstrip().startswith(("#", "echo "))
+    ]
+    if commands != [
+        hdiutil_call.strip(),
+        'rm ${dmg_source_directory}/Applications',
+        install.strip(),
+        license_call.strip(),
+    ] or end >= script.index(staple):
+        raise ValueError(f"unexpected macOS DMG packaging order in {path}")
+    preflight = r'''        local original_app="${dmg_source_directory}/$bundle_name" expected_hashes
+        codesign --verify --deep --strict --verbose=2 "$original_app"
+        expected_hashes=$(cd "$original_app/Contents/MacOS" && shasum -a 256 zed cli git)
+'''
+    script = script[:start] + preflight + install + "\n        " + retry_call + script[end:]
+    # Signing and notarization are expensive and have external side effects.
+    # Verify the stapled image again without repeating the submission.
+    script = script.replace(
+        staple,
+        staple + '\n            verify_dmg_payload "$dmg_file_path" "$bundle_name" "$expected_hashes"',
+        1,
+    )
     path.write_text(script, encoding="utf-8")
 
 
@@ -938,6 +1014,63 @@ def windows_portable_required_entries(arch: str) -> tuple[str, ...]:
     )
 
 
+def verify_windows_installer(installer: Path, payload_dir: Path, arch: str) -> None:
+    """Check the Inno Setup 6 loader and the solid LZMA stream without installing."""
+    # Inno Setup Shared.Struct.pas, TSetupLdrOffsetTable v2. TotalSize excludes
+    # the optional Authenticode signature appended after compilation.
+    marker = b"rDlPtS\xcd\xe6\xd7\x7b\x0b\x2a"
+    with installer.open("rb") as handle:
+        header = handle.read(4 * 1024 * 1024)
+        pos = header.find(marker)
+        if not header.startswith(b"MZ") or pos < 0 or pos + 64 > len(header):
+            raise ValueError(f"missing Inno Setup loader in {installer}")
+        version, size, exe, _, _, metadata, data, _, crc = struct.unpack_from(
+            "<IQQIIQQII", header, pos + len(marker)
+        )
+        if (
+            version != 2
+            or crc != zlib.crc32(header[pos:pos + 60])
+            or not pos + 64 <= data < metadata < exe < size <= installer.stat().st_size
+            or metadata - data <= 9
+        ):
+            raise ValueError(f"invalid or truncated Inno Setup loader in {installer}")
+        handle.seek(metadata)
+        if handle.read(21) != b"Inno Setup Setup Data":
+            raise ValueError(f"invalid Inno Setup metadata in {installer}")
+        handle.seek(data)
+        if handle.read(4) != b"zlb\x1a":
+            raise ValueError(f"missing Inno Setup payload in {installer}")
+        # zed.iss uses Compression=lzma, SolidCompression=yes. Inno stores
+        # the five LZMA properties but omits the eight-byte uncompressed size.
+        decoder = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE, memlimit=128 << 20)
+        decoder.decompress(handle.read(5) + b"\xff" * 8)
+        unpacked = 0
+        while not decoder.eof:
+            chunk = b""
+            if decoder.needs_input:
+                chunk = handle.read(min(256 * 1024, metadata - handle.tell()))
+                if not chunk:
+                    raise ValueError(f"truncated Inno Setup payload in {installer}")
+            unpacked += len(decoder.decompress(chunk, max_length=1024 * 1024))
+        # Inno may transform call instructions before compressing executables.
+        # Check the stream boundary and the minimum uncompressed byte count.
+        required = sum(
+            (payload_dir / name).stat().st_size for name in windows_portable_required_entries(arch)
+        )
+        if decoder.unused_data or handle.tell() != metadata or unpacked < required:
+            raise ValueError(f"Inno Setup payload size mismatch in {installer}")
+    if windows_signing_env_complete(os.environ):
+        subprocess.run(
+            [
+                "pwsh", "-NoProfile", "-Command",
+                "if ((Get-AuthenticodeSignature -LiteralPath $env:ZED_INSTALLER).Status -ne 'Valid') "
+                "{ throw 'Invalid installer signature' }",
+            ],
+            env={**os.environ, "ZED_INSTALLER": str(installer)},
+            check=True,
+        )
+
+
 def create_windows_portable_zip(zed_root: Path, arch: str, destination: Path) -> None:
     source_dir = zed_root / "inno" / arch
     if not source_dir.exists():
@@ -946,27 +1079,38 @@ def create_windows_portable_zip(zed_root: Path, arch: str, destination: Path) ->
     missing = [
         entry
         for entry in windows_portable_required_entries(arch)
-        if not (source_dir / entry).exists()
+        if not (source_dir / entry).is_file() or not (source_dir / entry).stat().st_size
     ]
     if missing:
         raise FileNotFoundError(
-            f"expected Windows bundle payload entries are missing: {', '.join(missing)}"
+            f"Windows bundle payload entries are missing or empty: {', '.join(missing)}"
         )
 
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists():
         destination.unlink()
 
+    files = {}
+    for entry in WINDOWS_PORTABLE_ENTRIES:
+        source = source_dir / entry
+        if source.is_dir():
+            for path in sorted(item for item in source.rglob("*") if item.is_file()):
+                files[path.relative_to(source_dir).as_posix()] = path
+        elif source.is_file():
+            files[entry] = source
+
     with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for entry in WINDOWS_PORTABLE_ENTRIES:
-            source = source_dir / entry
-            if not source.exists():
-                continue
-            if source.is_dir():
-                for path in sorted(item for item in source.rglob("*") if item.is_file()):
-                    archive.write(path, (Path(entry) / path.relative_to(source)).as_posix())
-            else:
-                archive.write(source, entry)
+        for name, source in files.items():
+            archive.write(source, name)
+
+    # Reading to EOF checks the CRC. Also detect valid ZIPs containing wrong bytes.
+    with zipfile.ZipFile(destination) as archive:
+        if sorted(archive.namelist()) != sorted(files):
+            raise ValueError(f"Windows portable ZIP entry mismatch: {destination}")
+        for name, source in files.items():
+            with archive.open(name) as member:
+                if hashlib.file_digest(member, "sha256").hexdigest() != sha256_file(source):
+                    raise ValueError(f"Windows portable ZIP SHA-256 mismatch: {name}")
 
     print(f"Created Windows portable zip {destination}")
 
@@ -1132,12 +1276,40 @@ def print_disk_summary(root: Path, label: str) -> None:
 
 
 def copy_asset(source: Path, destination_dir: Path, name: str) -> None:
-    if not source.exists():
+    if not source.is_file():
         raise FileNotFoundError(f"expected build output does not exist: {source}")
+    if not source.stat().st_size:
+        raise ValueError(f"empty build output: {source}")
+    expected = sha256_file(source)
     destination_dir.mkdir(parents=True, exist_ok=True)
     destination = destination_dir / name
     shutil.copy2(source, destination)
-    print(f"Collected {destination}")
+    if sha256_file(destination) != expected:
+        destination.unlink()
+        raise ValueError(f"SHA-256 mismatch copying {source} to {destination}")
+    if os.environ.get("ZED_I18N_SHARD_CHECKSUMS") == "1":
+        # CI consumes these before building debs and writing the public manifest.
+        (destination_dir / f"{name}.sha256").write_text(
+            f"{expected}  {name}\n", encoding="utf-8", newline="\n"
+        )
+    print(f"Collected {destination} (SHA-256 {expected})")
+
+
+def collect_build_assets(
+    zed_root: Path,
+    platform: str,
+    arch: str,
+    distribution: DistributionConfig | None,
+    dist_dir: Path,
+    language: str | None,
+) -> None:
+    app = app_source_path(zed_root, platform, arch, distribution)
+    if platform == "windows":
+        portable = windows_portable_source_path(zed_root, arch, distribution)
+        create_windows_portable_zip(zed_root, arch, portable)
+        verify_windows_installer(app, zed_root / "inno" / arch, arch)
+        copy_asset(portable, dist_dir, windows_portable_asset_name(language, arch))
+    copy_asset(app, dist_dir, app_asset_name(language, platform, arch))
 
 
 def build_shard(
@@ -1181,23 +1353,7 @@ def build_shard(
             zed_root,
             env,
         )
-        if platform == "windows":
-            create_windows_portable_zip(
-                zed_root,
-                arch,
-                windows_portable_source_path(zed_root, arch, distribution),
-            )
-        copy_asset(
-            app_source_path(zed_root, platform, arch, distribution),
-            dist_dir,
-            app_asset_name(language, platform, arch),
-        )
-        if platform == "windows":
-            copy_asset(
-                windows_portable_source_path(zed_root, arch, distribution),
-                dist_dir,
-                windows_portable_asset_name(language, arch),
-            )
+        collect_build_assets(zed_root, platform, arch, distribution, dist_dir, language)
 
     reset_zed_checkout(zed_root)
 
@@ -1271,23 +1427,7 @@ def build_universal(
         zed_root,
         env,
     )
-    if platform == "windows":
-        create_windows_portable_zip(
-            zed_root,
-            arch,
-            windows_portable_source_path(zed_root, arch, distribution),
-        )
-    copy_asset(
-        app_source_path(zed_root, platform, arch, distribution),
-        dist_dir,
-        app_asset_name(None, platform, arch),
-    )
-    if platform == "windows":
-        copy_asset(
-            windows_portable_source_path(zed_root, arch, distribution),
-            dist_dir,
-            windows_portable_asset_name(None, arch),
-        )
+    collect_build_assets(zed_root, platform, arch, distribution, dist_dir, None)
 
     reset_zed_checkout(zed_root)
     remove_universal_apply_marker(zed_root)

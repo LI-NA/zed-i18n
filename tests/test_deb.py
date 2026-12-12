@@ -398,7 +398,8 @@ class DebTests(unittest.TestCase):
 
         self.assertIn("ci_release build-debs", workflow)
         self.assertIn('dpkg-deb --info "$deb"', workflow)
-        self.assertIn('dpkg-deb --contents "$deb"', workflow)
+        self.assertIn('dpkg-deb --raw-extract "$deb" "$unpack"', workflow)
+        self.assertIn("md5sum --check --strict --quiet DEBIAN/md5sums", workflow)
         self.assertLess(
             workflow.index("ci_release build-debs"),
             workflow.index("ci_release metadata"),

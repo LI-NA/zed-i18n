@@ -129,6 +129,8 @@ class ZedPatchContractTests(unittest.TestCase):
         self.assertIn('HSTRING::from("Open with Zed i18n")', explorer_command_injector)
         self.assertNotIn("remote_server", bundle_linux)
         self.assertNotIn("remote-server", bundle_linux)
+        self.assertEqual(bundle_linux.count('tar --compare -zf "${target_dir}/release/$archive"'), 1)
+        self.assertLess(bundle_linux.index("tar -czvf"), bundle_linux.index("tar --compare"))
         self.assertNotIn("remote_server", bundle_macos)
         self.assertNotIn("remote-server", bundle_macos)
         self.assertNotIn("BuildRemoteServer", bundle_windows)
@@ -143,6 +145,14 @@ class ZedPatchContractTests(unittest.TestCase):
             1,
         )
         self.assertIn("for attempt in 1 2 3; do", bundle_macos)
+        self.assertIn('codesign --verify --deep --strict --verbose=2 "$original_app"', bundle_macos)
+        self.assertIn('shasum -a 256 zed cli git', bundle_macos)
+        self.assertEqual(bundle_macos.count("dmg-license script/terms/terms.json"), 1)
+        self.assertIn('verify_dmg_payload "$file_path" "$bundle_name" "$expected"', bundle_macos)
+        self.assertLess(
+            bundle_macos.index('stapler" staple'),
+            bundle_macos.index('verify_dmg_payload "$dmg_file_path"'),
+        )
         self.assertIn('rm -f "${source_directory}/Applications"', bundle_macos)
         self.assertIn('rm -f "${source_directory}/Applications" || true', bundle_macos)
         self.assertIn('ln -s /Applications "${source_directory}/Applications"', bundle_macos)
