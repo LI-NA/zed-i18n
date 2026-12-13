@@ -17,6 +17,7 @@
     <a href="../../README.md">English</a> ·
     <a href="es-ES.md">Español</a> ·
     <a href="fr-FR.md">Français</a> ·
+    <a href="id-ID.md">Bahasa Indonesia</a> ·
     <a href="it-IT.md">Italiano</a> ·
     <a href="ja-JP.md">日本語</a> ·
     <a href="ko-KR.md">한국어</a> ·
@@ -37,9 +38,9 @@ Zed-i18n — это инструмент, который извлекает ст
 
 ## Поддерживаемые языки
 
-В настоящее время в директории `translations/` представлены переводы для 13 языков. Все текущие переводы выполнены ИИ; вклад носителей языка приветствуется.
+В настоящее время в директории `translations/` представлены переводы для 14 языков. Все текущие переводы выполнены ИИ; вклад носителей языка приветствуется.
 
-cs-CZ · de-DE · es-ES · fr-FR · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
+cs-CZ · de-DE · es-ES · fr-FR · id-ID · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
 
 ## Загрузка
 

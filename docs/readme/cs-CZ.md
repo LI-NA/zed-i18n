@@ -17,6 +17,7 @@
     <a href="../../README.md">English</a> ·
     <a href="es-ES.md">Español</a> ·
     <a href="fr-FR.md">Français</a> ·
+    <a href="id-ID.md">Bahasa Indonesia</a> ·
     <a href="it-IT.md">Italiano</a> ·
     <a href="ja-JP.md">日本語</a> ·
     <a href="ko-KR.md">한국어</a> ·
@@ -37,9 +38,9 @@ Zed-i18n je sada nástrojů, která extrahuje UI řetězce z vydaných verzí ed
 
 ## Podporované jazyky
 
-V adresáři `translations/` jsou aktuálně zahrnuty překlady pro 13 jazyků. Všechny stávající překlady byly vytvořeny pomocí AI; příspěvky od rodilých mluvčích jsou vítány.
+V adresáři `translations/` jsou aktuálně zahrnuty překlady pro 14 jazyků. Všechny stávající překlady byly vytvořeny pomocí AI; příspěvky od rodilých mluvčích jsou vítány.
 
-cs-CZ · de-DE · es-ES · fr-FR · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
+cs-CZ · de-DE · es-ES · fr-FR · id-ID · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
 
 ## Stažení
 

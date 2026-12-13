@@ -17,6 +17,7 @@
     <a href="../../README.md">English</a> ·
     <a href="es-ES.md">Español</a> ·
     <a href="fr-FR.md">Français</a> ·
+    <a href="id-ID.md">Bahasa Indonesia</a> ·
     <a href="it-IT.md">Italiano</a> ·
     <a href="ja-JP.md">日本語</a> ·
     <a href="ko-KR.md">한국어</a> ·
@@ -37,9 +38,9 @@ Zed-i18n 是一个工具集，用于从 [Zed](https://zed.dev) 编辑器的发�
 
 ## 支持的语言
 
-`translations/` 目录下目前包含 13 种语言的翻译。所有现有翻译均由 AI 生成，欢迎各语言的母语者参与贡献。
+`translations/` 目录下目前包含 14 种语言的翻译。所有现有翻译均由 AI 生成，欢迎各语言的母语者参与贡献。
 
-cs-CZ · de-DE · es-ES · fr-FR · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
+cs-CZ · de-DE · es-ES · fr-FR · id-ID · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
 
 ## 下载
 
