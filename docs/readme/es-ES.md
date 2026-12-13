@@ -17,6 +17,7 @@
     <a href="../../README.md">English</a> ·
     Español ·
     <a href="fr-FR.md">Français</a> ·
+    <a href="id-ID.md">Bahasa Indonesia</a> ·
     <a href="it-IT.md">Italiano</a> ·
     <a href="ja-JP.md">日本語</a> ·
     <a href="ko-KR.md">한국어</a> ·
@@ -37,9 +38,9 @@ Zed-i18n es una herramienta que extrae cadenas de la interfaz de usuario de las 
 
 ## Idiomas admitidos
 
-Actualmente se incluyen traducciones para 13 idiomas en `translations/`. Todas las traducciones actuales han sido generadas por IA; las contribuciones de hablantes nativos son bienvenidas.
+Actualmente se incluyen traducciones para 14 idiomas en `translations/`. Todas las traducciones actuales han sido generadas por IA; las contribuciones de hablantes nativos son bienvenidas.
 
-cs-CZ · de-DE · es-ES · fr-FR · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
+cs-CZ · de-DE · es-ES · fr-FR · id-ID · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
 
 ## Descargas
 

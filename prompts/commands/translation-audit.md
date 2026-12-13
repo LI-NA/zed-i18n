@@ -3,13 +3,13 @@ AUDIT_DIR_NAME: [DIR_NAME]
 
 <!--
   TARGET LANGUAGES forms (one of):
-    - all                                    → all 13 supported locales
+    - all                                    → all 14 supported translation locales
     - ko-KR                                  → single locale
     - ko-KR,ja-JP,zh-CN                      → comma-separated subset
   Each locale code must:
     - have `prompts/translation/<code>.md`   (style guide must exist)
     - have `translations/<code>.json`        (final translation must exist)
-  Supported set: cs-CZ, de-DE, es-ES, fr-FR, it-IT, ja-JP, ko-KR,
+  Supported set: cs-CZ, de-DE, es-ES, fr-FR, id-ID, it-IT, ja-JP, ko-KR,
                  pl-PL, pt-BR, ru-RU, tr-TR, zh-CN, zh-TW.
 
   AUDIT_DIR_NAME is the leaf folder under `reports/` for all outputs of this run.
@@ -51,7 +51,7 @@ Before any audit work, ground yourself in the repository:
    - `catalog/en-US.json` — English source of truth
    - `.cache/zed/<zed-version>-clean-extract/` — clean Zed checkout used as source context
 5. For every locale in `TARGET LANGUAGES`, confirm `translations/<LOCALE>.json` and `prompts/translation/<LOCALE>.md` exist. Note the matching glossary short code in `prompts/translation/glossary/`:
-   - cs-CZ → cs · de-DE → de · es-ES → es · fr-FR → fr · it-IT → it
+   - cs-CZ → cs · de-DE → de · es-ES → es · fr-FR → fr · id-ID → id · it-IT → it
    - ja-JP → ja · ko-KR → ko · pl-PL → pl · pt-BR → pt-br · ru-RU → ru
    - tr-TR → tr · zh-CN → zh-cn · zh-TW → zh-tw
 6. Check whether `reports/<AUDIT_DIR_NAME>/` already exists. If yes — this is an idempotent re-run, skip what's already done in Phases 1–2. If no — fresh run, will create the folder.

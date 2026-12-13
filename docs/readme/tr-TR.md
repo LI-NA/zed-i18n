@@ -17,6 +17,7 @@
     <a href="../../README.md">English</a> ·
     <a href="es-ES.md">Español</a> ·
     <a href="fr-FR.md">Français</a> ·
+    <a href="id-ID.md">Bahasa Indonesia</a> ·
     <a href="it-IT.md">Italiano</a> ·
     <a href="ja-JP.md">日本語</a> ·
     <a href="ko-KR.md">한국어</a> ·
@@ -37,9 +38,9 @@ Zed-i18n, [Zed](https://zed.dev) editörünün yayın sürümlerinden arayüz di
 
 ## Desteklenen Diller
 
-`translations/` dizini altında şu anda 13 dil için çeviri bulunmaktadır. Mevcut çevirilerin tamamı yapay zeka tarafından üretilmiştir; ana dili konuşanların katkıları memnuniyetle karşılanır.
+`translations/` dizini altında şu anda 14 dil için çeviri bulunmaktadır. Mevcut çevirilerin tamamı yapay zeka tarafından üretilmiştir; ana dili konuşanların katkıları memnuniyetle karşılanır.
 
-cs-CZ · de-DE · es-ES · fr-FR · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
+cs-CZ · de-DE · es-ES · fr-FR · id-ID · it-IT · ja-JP · ko-KR · pl-PL · pt-BR · ru-RU · tr-TR · zh-CN · zh-TW
 
 ## İndirmeler
 
