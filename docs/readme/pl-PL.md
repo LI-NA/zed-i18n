@@ -191,7 +191,7 @@ Wszystkie tłumaczenia zostały przeprowadzone zgodnie z procesem opisanym w sek
 
 Początkowe tłumaczenia przeszły powyższy proces dla każdego języka z użyciem dwóch modeli — `Sonnet 4.6` oraz `GPT-5.5` — z których każdy niezależnie wygenerował pełne tłumaczenie poddane następnie ponownej weryfikacji. Oba ukończone tłumaczenia zostały później ponownie zweryfikowane i scalone w wynik końcowy z wykorzystaniem modelu `Opus 4.6`.
 
-Od tego czasu prace nad dodawaniem i ulepszaniem tłumaczeń aktywnie korzystają z najnowszych modeli; obecnie głównymi z nich są `Sonnet 5`, `Opus 5` oraz `GPT-5.6 Sol`.
+Od tego czasu przy dodawaniu i ulepszaniu tłumaczeń aktywnie wykorzystuje się najbardziej zaawansowane modele AI najnowszej generacji.
 
 Więcej informacji o procesie tłumaczenia z użyciem AI znajdziesz w plikach w katalogu `prompts/commands`.
 

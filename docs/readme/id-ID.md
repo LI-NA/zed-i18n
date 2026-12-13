@@ -193,7 +193,7 @@ Semua terjemahan mengikuti proses yang dijelaskan di bagian [Penerjemahan dengan
 
 Pada tahap penerjemahan awal, `Sonnet 4.6` dan `GPT-5.5` masing-masing menerjemahkan seluruh teks secara independen untuk setiap bahasa dan meninjau kembali hasilnya. Kedua terjemahan tersebut kemudian ditinjau ulang dan digabungkan menggunakan `Opus 4.6`.
 
-Sejak itu, kami terus menggunakan model terbaru untuk menambah dan menyempurnakan terjemahan. Saat ini kami terutama menggunakan `Sonnet 5`, `Opus 5`, dan `GPT-5.6 Sol`.
+Sejak itu, kami aktif menggunakan model AI terdepan generasi terbaru untuk menambah dan menyempurnakan terjemahan.
 
 Untuk informasi lebih lanjut tentang proses penerjemahan dengan AI, lihat file di `prompts/commands`.
 

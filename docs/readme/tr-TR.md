@@ -191,7 +191,7 @@ Tüm çeviriler [Yapay Zeka ile Çeviri](#yapay-zeka-ile-çeviri) bölümünde a
 
 İlk çeviriler her dil için bu sürecin iki modelle (`Sonnet 4.6` ve `GPT-5.5`) ayrı ayrı tamamlanması ve sonuçların yeniden gözden geçirilmesiyle elde edilmiştir. Tamamlanan iki çeviri ardından `Opus 4.6` modeli aracılığıyla yeniden incelenip birleştirilerek nihai çıktıya dönüştürülmüştür.
 
-O zamandan bu yana çeviri ekleme ve iyileştirme çalışmalarında en güncel modeller etkin biçimde kullanılmaktadır; şu anda başlıca kullanılanlar `Sonnet 5`, `Opus 5` ve `GPT-5.6 Sol` modelleridir.
+O zamandan bu yana yeni çeviriler eklemek ve mevcut çevirileri iyileştirmek için en yeni ve en gelişmiş yapay zeka modellerinden etkin biçimde yararlanılmaktadır.
 
 Yapay zeka çeviri süreciyle ilgili daha fazla ayrıntı için `prompts/commands` altındaki dosyalara bakın.
 

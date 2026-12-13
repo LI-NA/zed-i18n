@@ -191,7 +191,7 @@ All translations went through the process described in [AI Translation](#ai-tran
 
 The initial translations went through the above process for every language using two models — `Sonnet 4.6` and `GPT-5.5`. Each model produced a full independent translation, which was reviewed separately. The two completed translation files were then re-reviewed and merged into the final output using the `Opus 4.6` model.
 
-Since then, work on adding and improving translations has made active use of the latest models; `Sonnet 5`, `Opus 5`, and `GPT-5.6 Sol` are currently the primary ones.
+Since then, the project has made active use of the latest frontier models to add new translations and improve existing ones.
 
 For more on the AI translation process, see the files under `prompts/commands`.
 

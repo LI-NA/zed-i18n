@@ -191,7 +191,7 @@ Alle Übersetzungen haben den unter [KI-gestützte Übersetzung](#ki-gestützte-
 
 Die anfänglichen Übersetzungen durchliefen diesen Prozess für jede Sprache mit zwei Modellen — `Sonnet 4.6` und `GPT-5.5` —, die jeweils eine vollständige eigenständige Übersetzung erzeugten, die anschließend erneut überprüft wurde. Die beiden fertiggestellten Übersetzungsdateien wurden anschließend mit `Opus 4.6` nochmals geprüft und zur finalen Ausgabe zusammengeführt.
 
-Seitdem werden beim Hinzufügen und Verbessern von Übersetzungen aktiv die neuesten Modelle eingesetzt; derzeit sind `Sonnet 5`, `Opus 5` und `GPT-5.6 Sol` die primären Modelle.
+Seitdem werden die neuesten Frontier-Modelle gezielt eingesetzt, um neue Übersetzungen zu erstellen und bestehende zu verbessern.
 
 Weitere Details zum KI-Übersetzungsprozess finden sich in den Dateien unter `prompts/commands`.
 

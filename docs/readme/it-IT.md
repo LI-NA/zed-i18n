@@ -191,7 +191,7 @@ Tutte le traduzioni sono state realizzate seguendo il processo descritto in [Tra
 
 Le traduzioni iniziali sono state realizzate seguendo questo processo per ogni lingua usando due modelli — `Sonnet 4.6` e `GPT-5.5` — ciascuno dei quali ha prodotto una traduzione completa e indipendente che è stata poi sottoposta a una nuova revisione. Le due traduzioni finite sono state quindi revisionate nuovamente e unite nell'output finale tramite `Opus 4.6`.
 
-Da allora, il lavoro di aggiunta e miglioramento delle traduzioni fa un uso attivo dei modelli più recenti; attualmente `Sonnet 5`, `Opus 5` e `GPT-5.6 Sol` sono i principali.
+Da allora, per aggiungere nuove traduzioni e migliorare quelle esistenti si fa ampio uso dei più recenti modelli di AI di frontiera.
 
 Per maggiori dettagli sul processo di traduzione tramite AI, consultare i file presenti in `prompts/commands`.
 

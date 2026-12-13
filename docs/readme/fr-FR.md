@@ -191,7 +191,7 @@ Toutes les traductions ont suivi le processus décrit dans [Traduction par IA](#
 
 Les traductions initiales ont suivi ce processus pour chaque langue avec deux modèles — `Sonnet 4.6` et `GPT-5.5` — chacun produisant indépendamment une traduction complète qui a été revérifiée. Les deux traductions finalisées ont ensuite été revérifiées et fusionnées en un résultat final via `Opus 4.6`.
 
-Depuis, les travaux d'ajout et d'amélioration des traductions font un usage actif des modèles les plus récents ; `Sonnet 5`, `Opus 5` et `GPT-5.6 Sol` sont actuellement les principaux utilisés.
+Depuis, les modèles d'IA de pointe les plus récents sont largement utilisés pour ajouter de nouvelles traductions et améliorer les traductions existantes.
 
 Pour plus de détails sur le processus de traduction par IA, consultez les fichiers du répertoire `prompts/commands`.
 

@@ -191,7 +191,7 @@ Všechny překlady prošly procesem popsaným v sekci [Překlad pomocí AI](#př
 
 Počáteční překlady prošly tímto procesem pro každý jazyk se dvěma modely — `Sonnet 4.6` a `GPT-5.5` — z nichž každý zpracoval kompletní samostatný překlad, který byl následně znovu zkontrolován. Oba hotové překlady pak prošly další revizí a sloučením do finálního výstupu pomocí modelu `Opus 4.6`.
 
-Od té doby se při přidávání a vylepšování překladů aktivně využívají nejnovější modely; v současnosti jsou hlavními `Sonnet 5`, `Opus 5` a `GPT-5.6 Sol`.
+Od té doby se při přidávání a vylepšování překladů aktivně využívají špičkové modely AI nejnovější generace.
 
 Další informace o procesu AI překladu najdete v souborech ve složce `prompts/commands`.
 
