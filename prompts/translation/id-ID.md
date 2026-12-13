@@ -59,10 +59,11 @@ Use `null` as a review signal for strings that are not safe to translate.
 - Confirmation prompts: `Are you sure you want to delete {name}?` → `Apakah Anda yakin ingin menghapus {name}?`
 
 **General style rules**
-- Use formal, professional Indonesian (Bahasa Indonesia baku) suitable for modern software applications, in line with established industry standards (such as Indonesian localized VS Code, GitHub, and Apple macOS).
-- Keep well-established software engineering and Git terms in their standard English or loanword forms when translating would sound unnatural or confusing (e.g. *Commit*, *Push*, *Pull*, *Branch*, *Rebase*, *Diff*, *Merge*, *Stash*, *Buffer*, *Worktree*).
+- Use formal, professional Indonesian (Bahasa Indonesia baku) suitable for modern software applications, in line with established industry standards (such as Indonesian localized Microsoft Windows/Learn, GitHub, Apple macOS, and Google Android/Chrome).
+- Keep well-established software engineering, IDE, and Git terms in their standard English or loanword forms when translating would sound unnatural or confusing (e.g. *Commit*, *Push*, *Pull*, *Branch*, *Rebase*, *Diff*, *Merge*, *Stash*, *Buffer*, *Breakpoint*, *Pane*, *Snippet*, *Thread*, *Gutter*, *Worktree*).
 - Match length to UI context: buttons stay concise, descriptions can breathe.
-- Capitalization: Use Title Case for button/menu labels and sentence case for descriptions and notifications.
+- Capitalization: Use Indonesian Title Case (EYD V: prepositions and conjunctions such as `di`, `ke`, `dari`, `dan`, `atau`, `yang`, `pada`, `untuk`, `dengan`, `sebelum`, `setelah` stay lowercase unless first word) for button/menu labels, and sentence case for descriptions and notifications.
+- Use “…” for quoted UI labels, names, paths, and search text in prose. Match the label shown in the UI. Preserve literal quotes in code, settings, enum values, command IDs, and examples of syntax.
 - When a placeholder appears mid-sentence, adjust Indonesian syntax so it reads fluently.
 - Do NOT add explanations that are not present in the source.
 - Use the entry `kind`, `call`, `occurrences`, and `code_context` to disambiguate short or overloaded strings.
@@ -77,9 +78,14 @@ Use `null` as a review signal for strings that are not safe to translate.
 
 The glossary table handles the term choices; only rules it cannot carry remain here.
 
+- **Default values**: Preserve literal configuration values after `Default:`, including unquoted enum values and booleans such as `split`, `unified`, `auto`, `true`, and `false`. Keep `Default: split` and `Default: unified` unchanged. Translate the corresponding UI option labels `Split` and `Unified` using the glossary. Apply the time-unit spacing rule below to unquoted durations.
 - **Time-unit spacing**: In translated natural-language text, separate the number from the unit symbol with a regular space: `1500 ms`, `2000 ms`. This includes prose descriptions and `Default:` value lines. Unquoted `1500ms` in English prose is not a protected code literal. Preserve source keys, placeholders, and code spans byte-for-byte.
 - **Connected doc fragments**: Read adjacent doc-comment entries as one message and translate their assembled meaning. Preserve code spans in their assigned entries. Before using wording that depends on sibling fragments, check every occurrence, including other connected groups and standalone uses, and confirm the wording works in each context. Do not make each fragment a standalone sentence merely to improve isolated readability.
+- **Settings**. Check the field type, units, and default. Name the quantity for numeric fields. For boolean descriptions, prefer `Menentukan apakah …` and preserve the behavior of each state. Use the same terms in the UI and the schema.
+- **Shared actions and prompts**. Match labels for the same action across menus and toolbars. Read each confirmation with its filename or file count inserted. Distinguish discarding changes, moving files to the trash, and deleting them permanently.
+- **Vim modes**. Keep mode names such as `Normal`, `Insert`, `Replace`, and `Visual Block` in English in both labels and descriptions.
 - **Which-key surfaces**: Use `menu which-key` for both `which-key popup` and `which-key menu` when they refer to the same feature.
+- **Loanword affixation & spelling (EYD V)**: When attaching Indonesian affixes to kept English IT terms in prose, separate the affix with a hyphen per EYD V (`di-stage`, `belum di-stage`, `di-commit`, `di-push`, `meng-clone`, `men-stage`) or use natural verbal phrases (`melakukan stage`, `melakukan commit`, `melakukan clone`). Never fuse affixes without a hyphen (`distage`, `dicommit`) and never italicize loanwords in plain UI strings. Use standard KBBI/EYD V spelling for assimilated IT loanwords: `autentikasi` (not `otentikasi`), `subagen` (not `sub-agen`), `adaptor` (not `adapter`), `proksi` (not `proxy`).
 - **Watcher diagnostics**: Keep `pemantau` / `pemantauan` for filesystem watching.
 - **Preserve product/protocol names**: Keep product names, provider names, protocol names, skill IDs, folder names, and filename literals unchanged unless source context explicitly asks to localize them. Preserve `SKILL.md`, `Agent Client Protocol`, `Agent Server`, `Claude Agent`, `OpenAI`, `Anthropic`, `GitHub Copilot`, and `OpenRouter` byte-for-byte.
 - **Declaration / Implementation / Type Definition**: `Deklarasi` / `Implementasi` / `Definisi Tipe` for code navigation.
@@ -97,7 +103,7 @@ Each input entry contains:
   `list_bullet_item`, `toast`, `status_toast`, `notification`, `error_prompt`,
   `prompt_message`, `prompt_detail`, `prompt_answer`, `callout_title`,
   `callout_description`, `description`, `shared_string`, `agent_tool_title`,
-  `feature_upsell`, `metric_title`, `debugger_mode_label`,
+  `feature_upsell`, `metric_title`, `metric_description`, `debugger_mode_label`,
   `debugger_view_label`, `debugger_memory_width`, `notification_action`, `chip`,
   `toggle_button`, `loading_label`
 - `call` — calling function or component (context hint)
