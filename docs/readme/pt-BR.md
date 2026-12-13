@@ -191,7 +191,7 @@ Todas as traduções passaram pelo processo descrito em [Tradução com IA](#tra
 
 As traduções iniciais passaram por esse processo para cada idioma usando dois modelos — `Sonnet 4.6` e `GPT-5.5` — cada um produzindo uma tradução completa e independente, posteriormente revisada. As duas traduções finalizadas foram então revisadas novamente e mescladas no resultado final por meio do `Opus 4.6`.
 
-Desde então, os modelos de IA de fronteira mais recentes são amplamente utilizados para adicionar novas traduções e aprimorar as existentes.
+Desde então, os modelos de fronteira mais recentes são utilizados ativamente para adicionar novas traduções e aprimorar as existentes.
 
 Para mais detalhes sobre o processo de tradução com IA, consulte os arquivos em `prompts/commands`.
 

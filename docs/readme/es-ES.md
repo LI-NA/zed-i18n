@@ -191,7 +191,7 @@ Todas las traducciones se han realizado siguiendo el proceso descrito en [Traduc
 
 Las traducciones iniciales han pasado por este proceso para todos los idiomas utilizando dos modelos —`Sonnet 4.6` y `GPT-5.5`—, cada uno de los cuales produjo una traducción completa e independiente que fue revisada de nuevo. Las dos traducciones finalizadas se revisaron una vez más y se fusionaron en el resultado final mediante `Opus 4.6`.
 
-Desde entonces, se utilizan los modelos de IA de frontera más recientes para añadir nuevas traducciones y mejorar las existentes.
+Desde entonces, se utilizan activamente los modelos de IA de frontera más recientes para añadir nuevas traducciones y mejorar las existentes.
 
 Para obtener más información sobre el proceso de traducción con IA, consulta los archivos en `prompts/commands`.
 
