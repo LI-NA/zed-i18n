@@ -8,6 +8,7 @@ import re
 import shutil
 from typing import Any
 
+from .config import manifest_source_path
 from .context_groups import (
     build_context_groups,
     context_groups_by_source,
@@ -411,7 +412,7 @@ def _code_context(
     line = occurrence.get("line")
     if not isinstance(file, str) or not isinstance(line, int):
         return ""
-    source_path = zed_root / file
+    source_path = manifest_source_path(zed_root, file)
     if not source_path.exists():
         return ""
     lines = source_path.read_text(encoding="utf-8").splitlines()

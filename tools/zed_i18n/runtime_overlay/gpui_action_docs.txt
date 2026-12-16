@@ -1,0 +1,14 @@
+// Keymap help from zed-industries/gpui, crates/gpui/src/action.rs at
+// 72729192efec27c9f1072f5fba3c272dc38ee2fa. Keep the original doc line breaks.
+
+// zed::NoAction
+/// Action with special handling which unbinds the keybinding this is associated with,
+/// if it is the highest precedence match.
+
+// zed::Unbind
+/// Action with special handling which unbinds later bindings for the same keystrokes when they
+/// dispatch the named action, regardless of that action's context.
+///
+/// In keymap JSON this is written as:
+///
+/// `["zed::Unbind", "editor::NewLine"]`

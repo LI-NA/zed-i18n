@@ -14,6 +14,40 @@ class ApplyTests(unittest.TestCase):
     def tearDown(self) -> None:
         shutil.rmtree(self.root, ignore_errors=True)
 
+    def test_resource_approval_translates_display_labels_but_keeps_identifiers(self) -> None:
+        relative = "crates/workspace/src/notifications.rs"
+        path = self.root / relative
+        path.parent.mkdir(parents=True)
+        path.write_text(
+            '[("Allow", ResourcePermission::Allowed),\n'
+            ' ("Deny", ResourcePermission::Denied)]\n'
+            '.into_iter().map(|(label, permission)| {\n'
+            '    let button = |remember| Button::new((label, usize::from(remember)), label);\n'
+            '    div().debug_selector(move || label.to_owned())\n'
+            '        .debug_selector(move || format!("{label} Always")).child(button(false))\n'
+            '})\n',
+            encoding="utf-8",
+        )
+        manifest = {
+            key: {
+                "status": "accepted",
+                "occurrences": [{
+                    "file": relative, "line": line, "kind": "button",
+                    "call": "ResourceApprovalNotification::render.ui",
+                }],
+            }
+            for line, key in enumerate(("Allow", "Deny"), 1)
+        }
+        result = apply_translations(self.root, manifest, {"Allow": "허용", "Deny": "거부"})
+        self.assertTrue(result.ok)
+        rewritten = path.read_text(encoding="utf-8")
+        self.assertIn('("허용", ResourcePermission::Allowed)', rewritten)
+        self.assertIn('("거부", ResourcePermission::Denied)', rewritten)
+        self.assertIn('permission == ResourcePermission::Allowed { "Allow" } else { "Deny" }', rewritten)
+        self.assertIn('Button::new((button_id, usize::from(remember)), label)', rewritten)
+        self.assertIn('debug_selector(move || button_id.to_owned())', rewritten)
+        self.assertIn('debug_selector(move || format!("{button_id} Always"))', rewritten)
+
     def test_applies_platform_modifier_format(self) -> None:
         source_path = self.root / "crates" / "demo" / "src" / "lib.rs"
         source_path.parent.mkdir(parents=True)

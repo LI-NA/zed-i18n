@@ -9,7 +9,7 @@ import re
 import tomllib
 from typing import Mapping
 
-from .config import ProjectConfig
+from .config import ProjectConfig, manifest_source_path
 from .composite_messages import CompositeMessageRule, verify_composite_message_occurrence
 from .apply_universal import (
     _IMPLICIT_FORMAT_MACROS,
@@ -831,12 +831,12 @@ def _joined_metadata_groups(
             line = occurrence.get("line")
             if kind in {"rust_doc_comment", "action_description"} and isinstance(
                 relative, str
-            ) and not relative.startswith("runtime-overlay/") and isinstance(line, int):
+            ) and isinstance(line, int):
                 by_file[(relative, str(kind))][line] = source
 
     groups: list[tuple[tuple[str, str], ...]] = []
     for (relative, kind), line_map in sorted(by_file.items()):
-        path = zed_root / relative
+        path = manifest_source_path(zed_root, relative)
         if not path.exists():
             raise ValueError(f"manifest source file does not exist: {relative}")
         lines = path.read_text(encoding="utf-8").splitlines()

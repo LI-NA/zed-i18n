@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 from typing import Mapping
 
+from .apply import RESOURCE_APPROVAL_FILE, preserve_resource_approval_ids
 from .composite_messages import verify_composite_message_occurrence
 from .extract import _platform_modifier_format_source, _title_case_identifier
 from .rust_ast import iter_rust_files, make_rust_parser, node_text, walk_nodes
@@ -870,6 +871,12 @@ pub struct EnumVariantDropdown {''',
                             })''',
     )
     dependency("crates/ui/Cargo.toml", "itertools", "localization")
+    approvals = zed_root / RESOURCE_APPROVAL_FILE
+    approval_text = planned.get(approvals)
+    if approval_text is None:
+        approval_text = approvals.read_text(encoding="utf-8")
+    planned[approvals] = preserve_resource_approval_ids(approval_text)
+
     # The stable menu identities above change the debug selectors, so retarget
     # the upstream tests that still look menu items up by their English labels.
     patch(
@@ -891,62 +898,6 @@ pub struct EnumVariantDropdown {''',
         "crates/agent_ui/src/agent_panel.rs",
         '            cx.debug_bounds("MENU_ITEM-Skills").is_some(),\n',
         '            cx.debug_bounds("MENU_ITEM-ACTION-agent::ManageSkills").is_some(),\n',
-    )
-
-    observer = '''#[cfg(debug_assertions)]
-static TEXT_OBSERVER: std::sync::OnceLock<fn(&str)> = std::sync::OnceLock::new();
-
-/// Installs a debug-only observer for text entering GPUI layout.
-pub fn set_text_observer(observer: fn(&str)) {
-    #[cfg(debug_assertions)]
-    let _ = TEXT_OBSERVER.set(observer);
-    #[cfg(not(debug_assertions))]
-    let _ = observer;
-}
-
-#[inline]
-fn observe_text(text: &str) {
-    #[cfg(debug_assertions)]
-    if let Some(observer) = TEXT_OBSERVER.get() {
-        observer(text);
-    }
-}
-
-'''
-    gpui_text_path = zed_root / "crates/gpui/src/elements/text.rs"
-    gpui_text = planned.get(gpui_text_path, gpui_text_path.read_text(encoding="utf-8"))
-    if "pub fn set_text_observer" in gpui_text:
-        if "/// Installs a debug-only observer for text entering GPUI layout." not in gpui_text:
-            patch(
-                "crates/gpui/src/elements/text.rs",
-                "pub fn set_text_observer(observer: fn(&str)) {",
-                "/// Installs a debug-only observer for text entering GPUI layout.\npub fn set_text_observer(observer: fn(&str)) {",
-            )
-    else:
-        patch(
-            "crates/gpui/src/elements/text.rs",
-            "/// An [`Element`] that renders text.\n",
-            observer + "/// An [`Element`] that renders text.\n",
-        )
-    patch(
-        "crates/gpui/src/elements/text.rs",
-        '''    ) -> (LayoutId, Self::RequestLayoutState) {
-        let state = TextLayout::default();
-        let layout_id = state.layout(SharedString::new_static(self), None, window, cx);''',
-        '''    ) -> (LayoutId, Self::RequestLayoutState) {
-        observe_text(*self);
-        let state = TextLayout::default();
-        let layout_id = state.layout(SharedString::new_static(self), None, window, cx);''',
-    )
-    patch(
-        "crates/gpui/src/elements/text.rs",
-        '''    ) -> (LayoutId, Self::RequestLayoutState) {
-        let state = TextLayout::default();
-        let layout_id = state.layout(self.clone(), None, window, cx);''',
-        '''    ) -> (LayoutId, Self::RequestLayoutState) {
-        observe_text(self.as_ref());
-        let state = TextLayout::default();
-        let layout_id = state.layout(self.clone(), None, window, cx);''',
     )
 
     _register_const_context_patches(patch, dependency)

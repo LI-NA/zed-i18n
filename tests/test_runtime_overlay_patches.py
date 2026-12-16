@@ -27,7 +27,6 @@ PATCH_TARGETS = (
     "crates/editor/src/code_lens.rs",
     "crates/editor/src/editor.rs",
     "crates/editor/src/mouse_context_menu.rs",
-    "crates/gpui/src/elements/text.rs",
     "crates/json_schema_store/Cargo.toml",
     "crates/json_schema_store/src/json_schema_store.rs",
     "crates/git_ui/Cargo.toml",
@@ -73,6 +72,7 @@ PATCH_TARGETS = (
     "crates/zed/src/watcher_debug.rs",
     "crates/zed/src/zed.rs",
     "crates/workspace/Cargo.toml",
+    "crates/workspace/src/notifications.rs",
     "crates/workspace/src/pane.rs",
     "crates/workspace/src/welcome.rs",
     "crates/which_key/Cargo.toml",
@@ -167,6 +167,11 @@ class RuntimeOverlayPatchTests(unittest.TestCase):
         context_menu = self._read("crates/ui/src/components/context_menu.rs")
         self.assertIn("MENU_ITEM-ACTION-", context_menu)
         self.assertNotIn('format!("MENU_ITEM-{}", label)', context_menu)
+        approvals = self._read("crates/workspace/src/notifications.rs")
+        self.assertIn('(button_id, usize::from(remember))', approvals)
+        self.assertIn('debug_selector(move || button_id.to_owned())', approvals)
+        self.assertIn('debug_selector(move || format!("{button_id} Always"))', approvals)
+        self.assertIn('if remember { "Always" } else { label }', approvals)
         self.assertIn(
             '"MENU_ITEM-ACTION-editor::Copy"',
             self._read("crates/editor/src/mouse_context_menu.rs"),
@@ -181,10 +186,7 @@ class RuntimeOverlayPatchTests(unittest.TestCase):
             self._read("crates/agent_ui/src/agent_panel.rs"),
         )
 
-        gpui_text = self._read("crates/gpui/src/elements/text.rs")
-        self.assertIn("pub fn set_text_observer", gpui_text)
-        self.assertIn("observe_text(*self);", gpui_text)
-        self.assertIn("observe_text(self.as_ref());", gpui_text)
+        self.assertNotIn("set_text_observer", self._read("crates/zed/src/zed/ui_locale.rs"))
 
         helper = self._read("crates/auto_update_helper/src/auto_update_helper.rs")
         self.assertIn("initialize_localization(&app_dir);", helper)

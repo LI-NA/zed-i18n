@@ -5,6 +5,15 @@ from pathlib import Path
 import tomllib
 
 
+GPUI_ACTION_DOCS = "runtime-overlay/gpui_action_docs.txt"
+
+
+def manifest_source_path(zed_root: Path, relative: str) -> Path:
+    if relative == GPUI_ACTION_DOCS:
+        return Path(__file__).parent / "runtime_overlay" / Path(relative).name
+    return zed_root / relative
+
+
 @dataclass(frozen=True)
 class ProjectConfig:
     zed_version: str

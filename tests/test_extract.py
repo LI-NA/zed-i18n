@@ -97,6 +97,28 @@ class ExtractTests(unittest.TestCase):
     def test_extracts_indirect_ui_literals_in_production_only(self) -> None:
         cases = [
             (
+                "crates/agent_ui/src/thread_metadata_store.rs", "sync_session_title",
+                'anyhow::anyhow!("Title saved in Zed. Could not connect to the agent: {error}"); '
+                'anyhow::anyhow!("Title saved in Zed. The agent could not save it: {error:#}");',
+                {"Title saved in Zed. Could not connect to the agent: {error}",
+                 "Title saved in Zed. The agent could not save it: {error:#}"},
+            ),
+            (
+                "crates/openai_subscribed/src/openai_subscribed.rs", "list_models",
+                'anyhow!("ChatGPT models request failed (HTTP {status}): {}", body);',
+                {"ChatGPT models request failed (HTTP {status}): {}"},
+            ),
+            (
+                "crates/extension_host/src/wasm_host/wit/since_v0_8_0.rs", "npm_install_package",
+                'let reason = format!("Install npm package {package_name}@{version}");',
+                {"Install npm package {package_name}@{version}"},
+            ),
+            (
+                "crates/project/src/agent_server_store.rs", "prepare_login_command",
+                'let bill = ResourceExecutionBill { reasoning: vec!["Run the agent\'s terminal login command".into()] };',
+                {"Run the agent's terminal login command"},
+            ),
+            (
                 "crates/git_ui/src/solo_diff_view.rs", "diff_base_label",
                 'match base { Head => "Uncommitted", Index => "Unstaged", Staged => "Staged" }',
                 {"Uncommitted", "Unstaged", "Staged"},
@@ -183,6 +205,27 @@ class ExtractTests(unittest.TestCase):
                 for occurrence in occurrences:
                     literal = source.encode()[occurrence.start_byte:occurrence.end_byte]
                     self.assertEqual(literal.decode(), f'"{occurrence.source}"')
+
+    def test_resource_approval_spans_preserve_spaces_and_exclude_command_code(self) -> None:
+        source = """
+            impl ResourceCommand {
+                pub fn description(&self) -> PermissionDescription {
+                    PermissionDescription::default()
+                        .emphasis("validate the bundled npm runtime")
+                        .text(" with ")
+                        .code(format!("{} {} --version", node, npm))
+                        .text(" in ").code("run npm")
+                }
+            }
+            impl Other {
+                fn description(&self) { self.text(" with "); }
+            }
+        """
+        entries = extract_ui_strings_from_source(source, "crates/managed_resources/src/commands.rs")
+        self.assertCountEqual(
+            [entry.source for entry in entries],
+            ["validate the bundled npm runtime", " with ", " in "],
+        )
 
     def test_extracts_v1_25_ui_errors_only_in_production_functions(self) -> None:
         cases = [
@@ -5693,22 +5736,6 @@ fn group_bindings() {
                 "crates/ui/src/components/notification/alert_modal.rs",
                 {"Ok", "Cancel"},
                 "AlertModal::default_footer",
-            ),
-            (
-                "\n".join(
-                    [
-                        "fn prompt_for_paths(&self, options: PathPromptOptions) {",
-                        "    let title = if options.directories {",
-                        '        "Open Folder"',
-                        "    } else {",
-                        '        "Open File"',
-                        "    };",
-                        "}",
-                    ]
-                ),
-                "crates/gpui_linux/src/linux/platform.rs",
-                {"Open Folder", "Open File"},
-                "PlatformWindow::prompt_for_paths",
             ),
             (
                 "\n".join(

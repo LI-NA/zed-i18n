@@ -14,6 +14,30 @@ from .rust_strings import (
 )
 
 
+RESOURCE_APPROVAL_FILE = "crates/workspace/src/notifications.rs"
+
+
+def preserve_resource_approval_ids(text: str) -> str:
+    """Keep the upstream button IDs and debug selectors independent of the UI locale."""
+    replacements = (
+        (
+            ".map(|(label, permission)| {",
+            '.map(|(label, permission)| {\n'
+            '                let button_id = if permission == ResourcePermission::Allowed { "Allow" } else { "Deny" };',
+        ),
+        ("(label, usize::from(remember))", "(button_id, usize::from(remember))"),
+        ("debug_selector(move || label.to_owned())", "debug_selector(move || button_id.to_owned())"),
+        ('debug_selector(move || format!("{label} Always"))', 'debug_selector(move || format!("{button_id} Always"))'),
+    )
+    for old, new in replacements:
+        if new in text:
+            continue
+        if text.count(old) != 1:
+            raise ValueError(f"expected one resource approval button anchor: {old}")
+        text = text.replace(old, new, 1)
+    return text
+
+
 @dataclass
 class ApplyReport:
     applied: list[str] = field(default_factory=list)
@@ -36,7 +60,7 @@ def apply_translations(
     changed_sources: set[str] = set()
     stale_sources: set[str] = set()
     applied_settings_enum_labels = False
-    occurrences_by_file: dict[str, list[tuple[str, str, object]]] = defaultdict(list)
+    occurrences_by_file: dict[str, list[tuple[str, str, dict]]] = defaultdict(list)
 
     for source, entry in manifest.items():
         if entry.get("status") != "accepted":
@@ -77,6 +101,14 @@ def apply_translations(
 
     if applied_settings_enum_labels:
         _disable_settings_dropdown_title_case(zed_root)
+
+    if any(
+        source not in stale_sources and occurrence.get("call") == "ResourceApprovalNotification::render.ui"
+        for source, _, occurrence in occurrences_by_file.get(RESOURCE_APPROVAL_FILE, [])
+    ):
+        path = zed_root / RESOURCE_APPROVAL_FILE
+        text = path.read_text(encoding="utf-8")
+        path.write_text(preserve_resource_approval_ids(text), encoding="utf-8")
 
     if "LLM Providers" in changed_sources:
         _patch_llm_providers_subpage_title_check(

@@ -31,9 +31,6 @@ pub fn initialize_localization(fs: Arc<dyn Fs>, cx: &mut App) {
         })
         .detach();
     }
-
-    #[cfg(debug_assertions)]
-    gpui::set_text_observer(observe_untranslated_text);
 }
 
 fn legacy_marker_path() -> Option<PathBuf> {
@@ -59,27 +56,4 @@ fn legacy_marker_path() -> Option<PathBuf> {
 
     #[allow(unreachable_code)]
     None
-}
-
-#[cfg(debug_assertions)]
-fn observe_untranslated_text(text: &str) {
-    use std::{
-        collections::HashMap,
-        sync::{Mutex, OnceLock},
-    };
-
-    if localization::resolved_locale() == "en-US" || localization::lookup(text).is_none() {
-        return;
-    }
-
-    static COUNTS: OnceLock<Mutex<HashMap<String, usize>>> = OnceLock::new();
-    let mut counts = COUNTS
-        .get_or_init(|| Mutex::new(HashMap::new()))
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let count = counts.entry(text.to_owned()).or_default();
-    *count += 1;
-    if *count == 1 || count.is_power_of_two() {
-        log::warn!("untranslated accepted UI text reached GPUI layout ({count}): {text:?}");
-    }
 }

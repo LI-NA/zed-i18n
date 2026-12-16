@@ -8,6 +8,7 @@ from .composite_messages import (
     find_composite_message_matches,
     required_composite_message_rule_ids,
 )
+from .config import GPUI_ACTION_DOCS
 from .rust_ast import (
     iter_rust_files as _rust_files,
     make_rust_parser as _rust_parser,
@@ -980,6 +981,15 @@ def extract_repository(
         missing = ", ".join(sorted(missing_rule_ids))
         raise ValueError(f"required composite message rules not found: {missing}")
     if overlay_root is not None and overlay_root.exists():
+        # GPUI is a git dependency. Its action docs are still displayed by Zed.
+        docs = overlay_root / Path(GPUI_ACTION_DOCS).name
+        if docs.is_file():
+            offset = 0
+            for number, line in enumerate(docs.read_text(encoding="utf-8").splitlines(keepends=True), 1):
+                occurrence = _action_doc_comment_for_line(line, offset, number, GPUI_ACTION_DOCS)
+                if occurrence is not None:
+                    _add_repository_occurrence(catalog, manifest, occurrence, accepted=True)
+                offset += len(line.encode("utf-8"))
         for rust_file in sorted(overlay_root.glob("**/*.rs")):
             relative_path = rust_file.relative_to(overlay_root).as_posix()
             manifest_path = f"runtime-overlay/{relative_path}"
@@ -2418,6 +2428,94 @@ NATIVE_CONTENT_ERROR_SOURCES = {
 }
 
 FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
+    "crates/agent_ui/src/thread_metadata_store.rs": {
+        "sync_session_title": (
+            {
+                "Title saved in Zed. Could not connect to the agent: {error}",
+                "Title saved in Zed. The agent could not save it: {error:#}",
+            },
+            "notification_error",
+        ),
+    },
+    "crates/openai_subscribed/src/openai_subscribed.rs": {
+        "list_models": (
+            {"ChatGPT models request failed (HTTP {status}): {}"},
+            "provider_model_error",
+        ),
+    },
+    # ResourceApprovalNotification renders styled spans, then the execution
+    # bill's reasons. Keep package names, paths and executable arguments intact.
+    "crates/workspace/src/notifications.rs": {
+        "ResourceApprovalNotification::render": ({"Allow", "Deny"}, "button"),
+    },
+    "crates/managed_resources/src/managed_resources.rs": {
+        "ResourcePermissionRequest::summary": (
+            {
+                "manage this binary",
+                " (check for updates, download and update)",
+                "Extension {id}",
+                "Debugger {name}",
+                "Language server {name}",
+                "Formatter {name}",
+                "Agent server {name}",
+                " wants to ",
+            },
+            "prompt_fragment",
+        ),
+        "ResourcePermissionRequest::details": ({"npm runtime: {}"}, "prompt_detail"),
+    },
+    "crates/managed_resources/src/commands.rs": {
+        "ResourceCommand::description": (
+            {
+                "validate the bundled npm runtime",
+                " with ",
+                "get the Node.js executable path",
+                "query the npm registry",
+                " for the latest version of ",
+                " matching ",
+                "install npm packages",
+                " in ",
+                "run npm",
+            },
+            "prompt_fragment",
+        ),
+    },
+    "crates/copilot/src/copilot.rs": {
+        "get_copilot_lsp": ({"Set up the Copilot language server"}, "prompt_detail"),
+    },
+    "crates/extension_host/src/wasm_host/wit/since_v0_8_0.rs": {
+        "node_binary_path": ({"Locate Node.js"}, "prompt_detail"),
+        "npm_package_latest_version": (
+            {"Find the latest version of {package_name}"}, "prompt_detail",
+        ),
+        "npm_package_installed_version": (
+            {"Find the installed version of {package_name}"}, "prompt_detail",
+        ),
+        "npm_install_package": (
+            {"Install npm package {package_name}@{version}"}, "prompt_detail",
+        ),
+    },
+    "crates/languages/src/npm.rs": {
+        "NpmInstaller::new": ({"Set up the language server"}, "prompt_detail"),
+    },
+    "crates/prettier/src/prettier.rs": {
+        "start": ({"Start the Prettier server"}, "prompt_detail"),
+    },
+    "crates/project/src/agent_server_store.rs": {
+        "prepare_login_command": (
+            {"Agent login", "Run the agent's terminal login command"}, "prompt_detail",
+        ),
+        "get_command": (
+            {"Start the registry agent", "Set up the registry agent"}, "prompt_detail",
+        ),
+    },
+    "crates/project/src/debugger/session.rs": {
+        "spawn_companion": ({"Start the browser debug companion"}, "prompt_detail"),
+        "get_or_install_companion": ({"Set up the browser debug companion"}, "prompt_detail"),
+    },
+    "crates/project/src/prettier_store.rs": {
+        "install_prettier_packages": ({"Install Prettier and its plugins"}, "prompt_detail"),
+    },
     "crates/dap/src/transport.rs": {
         "StdioTransport::start": (
             {"Timed out waiting for the TCP debug adapter proxy for {address}"},
@@ -2559,7 +2657,11 @@ FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
         "apply_new_session_defaults": ({"Failed to apply default config option {config_id}", "Saved config default was not applied"}, "thread_error_message"),
     },
     "crates/dap_adapters/src/javascript.rs": {
-        "install_dwarf_debugging": ({"Installing {} for WebAssembly debugging..."}, "status_message"),
+        "install_dwarf_debugging": (
+            {"Installing {} for WebAssembly debugging...", "Set up WebAssembly debugging"},
+            "status_message",
+        ),
+        "get_installed_binary": ({"Start the JavaScript debug adapter"}, "prompt_detail"),
         "get_binary": ({"Failed to install {}: {error:#}"}, "status_message"),
     },
     "crates/agent/src/thread.rs": {
@@ -2725,6 +2827,10 @@ def _function_ui_literal_rule(source_bytes: bytes, node, rules):
     function_name = None
     current = node.parent
     while current is not None:
+        if current.type == "arguments" and "ResourceCommand::description" in rules:
+            function = current.parent.child_by_field_name("function")
+            if function is not None and _is_method_call(_node_text(source_bytes, function), "code"):
+                return None
         if current.type == "macro_invocation":
             macro = current.child_by_field_name("macro")
             if macro is not None and _node_text(source_bytes, macro).startswith(("log::", "tracing::")):
@@ -3929,8 +4035,6 @@ def _line_patterns_for_path(
             patterns.extend(ANNOUNCEMENT_BULLET_LINE_PATTERNS)
     if _is_alert_modal_path(relative_path):
         patterns.extend(ALERT_MODAL_LINE_PATTERNS)
-    if _is_gpui_linux_platform_path(relative_path):
-        patterns.extend(GPUI_LINUX_PLATFORM_LINE_PATTERNS)
     if _is_repl_notebook_ui_path(relative_path):
         patterns.extend(REPL_NOTEBOOK_UI_LINE_PATTERNS)
     if _is_title_bar_path(relative_path):
@@ -4082,10 +4186,6 @@ def _is_announcement_path(relative_path: str) -> bool:
 
 def _is_alert_modal_path(relative_path: str) -> bool:
     return relative_path == "crates/ui/src/components/notification/alert_modal.rs"
-
-
-def _is_gpui_linux_platform_path(relative_path: str) -> bool:
-    return relative_path == "crates/gpui_linux/src/linux/platform.rs"
 
 
 def _is_repl_notebook_ui_path(relative_path: str) -> bool:
@@ -4956,15 +5056,6 @@ ALERT_MODAL_LINE_PATTERNS: tuple[LinePattern, ...] = (
         ),
         "AlertModal::default_footer",
         "button",
-        1,
-    ),
-)
-
-GPUI_LINUX_PLATFORM_LINE_PATTERNS: tuple[LinePattern, ...] = (
-    LinePattern(
-        re.compile(r'^\s*("(?:Open Folder|Open File)")\s*$'),
-        "PlatformWindow::prompt_for_paths",
-        "file_dialog_title",
         1,
     ),
 )

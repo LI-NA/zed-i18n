@@ -134,6 +134,26 @@ class UniversalApplyContractTests(unittest.TestCase):
             self.zed_root / "crates" / "dap_adapters" / "src" / "go.rs"
         ).read_text(encoding="utf-8")
         self.assertIn('SharedString::new_static("Go")', go_adapter)
+        approvals = (self.zed_root / "crates/workspace/src/notifications.rs").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('(localization::localized_str!("Allow"), ResourcePermission::Allowed)', approvals)
+        self.assertIn('(localization::localized_str!("Deny"), ResourcePermission::Denied)', approvals)
+        self.assertIn('(button_id, usize::from(remember))', approvals)
+        self.assertIn('localization::localized_str!("Details")', approvals)
+        self.assertIn('localization::localized_str!("Hide details")', approvals)
+        commands = (self.zed_root / "crates/managed_resources/src/commands.rs").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('.emphasis(localization::localized_str!("query the npm registry"))', commands)
+        self.assertIn('.text(localization::localized_str!(" for the latest version of "))', commands)
+        self.assertIn('.code(&command.package)', commands)
+        self.assertIn('"{} {} --version"', commands)
+
+        no_action = (
+            "Action with special handling which unbinds the keybinding this is associated with,",
+            "if it is the highest precedence match.",
+        )
         for locale in release_locale_ids(self.root):
             bundle = json.loads(
                 (self.zed_root / "assets" / "locales" / f"{locale}.json").read_text(
@@ -141,6 +161,13 @@ class UniversalApplyContractTests(unittest.TestCase):
                 )
             )
             self.assertIn("Go", bundle["messages"])
+            translations = json.loads(
+                (self.root / "translations" / f"{locale}.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                bundle["messages"]["\n".join(no_action)],
+                "\n".join(translations[line] for line in no_action),
+            )
 
         zed_rs = (self.zed_root / "crates" / "zed" / "src" / "zed.rs").read_text(
             encoding="utf-8"
