@@ -72,6 +72,29 @@ _COMPOSITE_MESSAGE_RULES = (
         ),
     ),
     CompositeMessageRule(
+        id="agent.used_tokens_count",
+        file=_PROJECT_RULES_FILE,
+        enclosing_fn="ThreadView::render_token_usage",
+        fingerprint=(
+            'format!("{} {} used",crate::humanize_token_count(count),'
+            'pluralize("token",countasusize))'
+        ),
+        ordinal=0,
+        anchor=None,
+        virtual_source="{} tokens used",
+        kind="label",
+        call="LabelLike::child",
+        visible_args=(0,),
+        suppressed_args=(
+            SuppressedArgument(1, 'pluralize("token",countasusize)', "string"),
+        ),
+        translation_note=(
+            "Compact token usage label below an agent thread, joined with ' · ' to the token window "
+            "size and the cost. The placeholder is an abbreviated count such as 0, 1, 950 or 12k; "
+            "keep one template natural for every count."
+        ),
+    ),
+    CompositeMessageRule(
         id="keymap.matching_bindings_count",
         file="crates/keymap_editor/src/keymap_editor.rs",
         enclosing_fn="KeybindingEditorModal::render",

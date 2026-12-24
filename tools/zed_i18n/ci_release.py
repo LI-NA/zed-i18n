@@ -899,8 +899,8 @@ def patch_windows_remote_server_build(path: Path) -> None:
     )
     script = re.sub(r"^\s*BuildRemoteServer\s*\r?\n", "", script, flags=re.MULTILINE)
     script = re.sub(
-        r'(\s*"\.\\\$CargoOutDir\\explorer_command_injector\.pdb"),\r?\n\s*"\.\\\$CargoOutDir\\remote_server\.pdb"',
-        r"\1",
+        r',\r?\n\s*"\.\\\$CargoOutDir\\remote_server\.pdb"(?=\r?\n\s*\))',
+        "",
         script,
     )
     if any(token in script for token in ("BuildRemoteServer", "remote_server", "remote-server")):
@@ -995,8 +995,9 @@ WINDOWS_PORTABLE_COMMON_REQUIRED_ENTRIES = (
     "bin/zed.exe",
     "bin/zed",
     "tools/auto_update_helper.exe",
-    "appx/zed_explorer_command_injector.appx",
-    "appx/zed_explorer_command_injector.dll",
+    "appx/Zed.appx",
+    "appx/Logo.png",
+    "appx/explorer_command.dll",
     "conpty.dll",
 )
 WINDOWS_PORTABLE_ARCH_REQUIRED_ENTRIES = {

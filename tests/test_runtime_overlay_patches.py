@@ -11,7 +11,9 @@ PATCH_TARGETS = (
     "assets/settings/default.json",
     "crates/auto_update_helper/Cargo.toml",
     "crates/auto_update_helper/src/auto_update_helper.rs",
+    "crates/auto_update_helper/src/dialog.rs",
     "crates/agent_ui/Cargo.toml",
+    "crates/agent_ui/src/agent_registry_ui.rs",
     "crates/agent_ui/src/agent_configuration/configure_context_server_modal.rs",
     "crates/agent_ui/src/conversation_view/thread_view.rs",
     "crates/agent_ui/src/agent_panel.rs",
@@ -189,8 +191,22 @@ class RuntimeOverlayPatchTests(unittest.TestCase):
         self.assertNotIn("set_text_observer", self._read("crates/zed/src/zed/ui_locale.rs"))
 
         helper = self._read("crates/auto_update_helper/src/auto_update_helper.rs")
-        self.assertIn("initialize_localization(&app_dir);", helper)
-        self.assertIn("HSTRING::from(localization::localized_str!", helper)
+        # The locale must be loaded before the first check that can open the
+        # error dialog, but not for the Explorer extension commands.
+        self.assertLess(
+            helper.index("return action.run(app_dir);"),
+            helper.index("        initialize_localization(app_dir);"),
+        )
+        self.assertLess(
+            helper.index("        initialize_localization(app_dir);"),
+            helper.index('app_dir.join("install/Zed.exe").is_file()'),
+        )
+        dialog = self._read("crates/auto_update_helper/src/dialog.rs")
+        self.assertIn("HSTRING::from(localization::localized_str!", dialog)
+        self.assertNotIn('w!("Error: Zed update failed.")', dialog)
+        registry = self._read("crates/agent_ui/src/agent_registry_ui.rs")
+        self.assertIn("title: localization::translate_static(TITLE),", registry)
+        self.assertIn("localization::translate_static(TITLE).into()", registry)
         self.assertIn("serde_json_lenient::from_str::<LocaleSettings>", helper)
         helper_cargo = self._read("crates/auto_update_helper/Cargo.toml")
         self.assertIn("serde_json_lenient.workspace = true", helper_cargo)

@@ -46,7 +46,55 @@ def _project_rules_source() -> str:
     )
 
 
+def _token_usage_source() -> str:
+    return textwrap.dedent(
+        """
+        impl ThreadView {
+            fn render_token_usage(&self) {
+                let label = [
+                    usage.used_tokens.map(|count| {
+                        format!(
+                            "{} {} used",
+                            crate::humanize_token_count(count),
+                            pluralize("token", count as usize)
+                        )
+                    }),
+                    usage
+                        .max_tokens
+                        .map(|count| format!("{} token window", crate::humanize_token_count(count))),
+                ];
+            }
+        }
+        """
+    )
+
+
 class CompositeMessageTests(unittest.TestCase):
+    def test_token_usage_extracts_used_count_and_window_size(self) -> None:
+        from tools.zed_i18n.extract import extract_ui_strings_from_source
+
+        module = self._module()
+        source = _token_usage_source()
+        matches = module.find_composite_message_matches(source.encode(), PROJECT_RULES_FILE)
+        self.assertEqual([m.rule.id for m in matches], ["agent.used_tokens_count"])
+        self.assertEqual(
+            sorted((o.source, o.kind) for o in extract_ui_strings_from_source(source, PROJECT_RULES_FILE)),
+            [("{} token window", "label"), ("{} tokens used", "label")],
+        )
+        self.assertEqual(
+            module.render_composite_translation(matches[0].rule, "토큰 {}개 사용"),
+            "토큰 {0}개 사용{1:.0}",
+        )
+        for variant in (
+            source.replace('"token"', '"word"'),
+            source.replace("count as usize", "other as usize"),
+            source.replace("render_token_usage", "render_other"),
+        ):
+            with self.subTest(variant=variant):
+                self.assertEqual(
+                    module.find_composite_message_matches(variant.encode(), PROJECT_RULES_FILE), []
+                )
+
     def test_keybindings_extracts_count_and_maps_to_second_argument(self) -> None:
         from tools.zed_i18n.extract import extract_ui_strings_from_source
 

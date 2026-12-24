@@ -125,6 +125,7 @@ STRUCT_FIELD_RULES: dict[tuple[str, str], tuple[str, str]] = {
         "FastModeConfirmation.message",
     ),
     ("SkillLoadError", "message"): ("skill_load_error", "SkillLoadError.message"),
+    ("RegistryCard", "warning"): ("label", "RegistryCard.warning"),
     ("LanguageAdditionSuggestion", "title"): ("notification_title", "LanguageAdditionSuggestion.title"),
     ("LanguageAdditionSuggestion", "description"): ("notification", "LanguageAdditionSuggestion.description"),
     ("LanguageAdditionSuggestion", "install_message"): (
@@ -1375,7 +1376,10 @@ def _contextual_rules_for_call(call: str, relative_path: str) -> tuple[tuple[int
         return ((3, "provider_model_error", "from_provider_response"),)
     if _is_prompt_error_call(canonical):
         return ((0, "error_prompt", _prompt_error_call_name(canonical)),)
-    if _is_method_call(canonical, "show_error"):
+    if _is_method_call(canonical, "show_error") or (
+        relative_path == "crates/auto_update_helper/src/auto_update_helper.rs"
+        and canonical == "dialog::show_error"
+    ):
         return ((0, "error_prompt", "show_error"),)
     if _is_git_panel_path(relative_path) and canonical.endswith(
         "render_history_placeholder"
@@ -2289,6 +2293,15 @@ def _extract_exact_line_literal_occurrences(
                 {"is waiting for more keys…"},
             )
         )
+    if relative_path == "crates/agent_ui/src/agent_registry_ui.rs":
+        rules.append(
+            (
+                re.compile(r'^\s*const TITLE:\s*&str\s*=\s*("(?:\\.|[^"\\])*");'),
+                "headline",
+                "AgentRegistryPage.TITLE",
+                {"ACP Registry"},
+            )
+        )
     if _is_agent_conversation_view_path(relative_path):
         rules.append(
             (
@@ -2428,6 +2441,32 @@ NATIVE_CONTENT_ERROR_SOURCES = {
 }
 
 FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
+    "crates/agent_ui/src/agent_registry_ui.rs": {
+        "render_empty_state": (
+            {
+                "Loading registry...",
+                "Failed to load the agent registry. Please check your connection and try again.",
+                "No agents available.",
+                "No agents match your search.",
+                "No installed agents.",
+                "No installed agents match your search.",
+                "No uninstalled agents.",
+                "No uninstalled agents match your search.",
+            },
+            "empty_state",
+        ),
+        "registry_card": (
+            {
+                "Visit Agent Repository",
+                "Visit Agent Website",
+                "View Agent License or Terms of Service",
+            },
+            "tooltip",
+        ),
+    },
+    "crates/agent_ui/src/ui/registry.rs": {
+        "RegistryFilter::buttons": ({"All", "Installed", "Not Installed"}, "toggle_button"),
+    },
     "crates/agent_ui/src/thread_metadata_store.rs": {
         "sync_session_title": (
             {
@@ -2752,6 +2791,7 @@ FUNCTION_UI_LITERAL_RULES: dict[str, dict[str, tuple[set[str], str]]] = {
             },
             "thread_error_message",
         ),
+        "render_token_usage": ({"{} token window"}, "label"),
         "subagent_label": ({"Subagent"}, "label"),
         "session_participant_label": ({"Main Agent"}, "label"),
         "submission_text_parts": ({"[Resource attachment]", "[Image attachment]", "[Audio attachment]", "[Unsupported attachment]"}, "label"),
@@ -2920,6 +2960,9 @@ def _allowed_literal_rules_for_path(
                 "AgentSkills.description_validation",
             )
         )
+    if relative_path == "crates/project/src/agent_server_store.rs":
+        # Sent through `loading_status_tx` and rendered by `ConversationView`.
+        rules.append(({"Installing {version}…"}, "loading_label", "AgentServer.loading_status"))
     if relative_path == "crates/zed/src/watcher_debug.rs":
         rules.append(
             (

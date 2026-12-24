@@ -16,8 +16,6 @@ class DistributionConfig:
     windows_app_identifier: str = "ZedI18n-Editor-Stable"
     windows_app_id: str = "{{48948123-2766-49EA-9C78-31B8096DE3D6}"
     windows_app_user_id: str = "ZedI18n.Zed"
-    windows_appx_name: str = "ZedI18n.Zed"
-    windows_appx_full_name: str = "ZedI18n.Zed_1.0.0.0_neutral__japxn1gcva8rg"
     windows_mutex: str = "ZedI18n-Editor-Stable-Instance-Mutex"
     windows_registry_value: str = "ZedI18n"
     windows_setup_name: str = "Zed-i18n"
@@ -48,10 +46,6 @@ def load_distribution_config(path: Path | str | None) -> DistributionConfig:
         ),
         windows_app_id=windows.get("app_id", DistributionConfig.windows_app_id),
         windows_app_user_id=windows.get("app_user_id", DistributionConfig.windows_app_user_id),
-        windows_appx_name=windows.get("appx_name", DistributionConfig.windows_appx_name),
-        windows_appx_full_name=windows.get(
-            "appx_full_name", DistributionConfig.windows_appx_full_name
-        ),
         windows_mutex=windows.get("mutex", DistributionConfig.windows_mutex),
         windows_registry_value=windows.get(
             "registry_value", DistributionConfig.windows_registry_value
@@ -220,16 +214,11 @@ def patch_windows_bundle_metadata(zed_root: Path, config: DistributionConfig) ->
     first_replacements = [
         ('$appId = "{{2DB0DA96-CA55-49BB-AF4F-64AF36A86712}"', f'$appId = "{config.windows_app_id}"'),
         ('$appName = "Zed"', f'$appName = "{config.product_name}"'),
-        ('$appDisplayName = "Zed"', f'$appDisplayName = "{config.product_name}"'),
         ('$appSetupName = "Zed-$Architecture"', f'$appSetupName = "{config.windows_setup_name}-$Architecture"'),
         ('$appMutex = "Zed-Stable-Instance-Mutex"', f'$appMutex = "{config.windows_mutex}"'),
         ('$regValueName = "Zed"', f'$regValueName = "{config.windows_registry_value}"'),
         ('$appUserId = "ZedIndustries.Zed"', f'$appUserId = "{config.windows_app_user_id}"'),
-        ('$appShellNameShort = "Z&ed"', f'$appShellNameShort = "{config.windows_shell_name_short}"'),
-        (
-            '$appAppxFullName = "ZedIndustries.Zed_1.0.0.0_neutral__japxn1gcva8rg"',
-            f'$appAppxFullName = "{config.windows_appx_full_name}"',
-        ),
+        ('$appShellNameShort = "&Zed"', f'$appShellNameShort = "{config.windows_shell_name_short}"'),
     ]
     for old, new in first_replacements:
         text = _replace_first_required(text, old, new, path)
@@ -249,46 +238,40 @@ def patch_windows_resources(zed_root: Path, config: DistributionConfig) -> None:
     ]
     _write(windows_resources, _replace_many(text, replacements, windows_resources))
 
-    appx = zed_root / "crates" / "explorer_command_injector" / "AppxManifest.xml"
+    # bundle-windows.ps1 fills AppxManifest.xml.in from $appUserId, so the helper
+    # must register and remove that same package. The upstream name would remove
+    # the Explorer extension of an official Zed installed next to this build.
+    appx = zed_root / "crates" / "auto_update_helper" / "src" / "appx.rs"
     text = _read(appx)
     replacements = [
-        ('Name="ZedIndustries.Zed"', f'Name="{config.windows_appx_name}"'),
-        ("<DisplayName>Zed</DisplayName>", f"<DisplayName>{config.product_name}</DisplayName>"),
-        ('DisplayName="Zed"', f'DisplayName="{config.product_name}"'),
         (
-            'Description="Zed explorer command injector"',
-            f'Description="{config.product_name} explorer command injector"',
+            'Some("stable") => "ZedIndustries.Zed",',
+            f'Some("stable") => {_rust_string_literal(config.windows_app_user_id)},',
         ),
-        ('Id="OpenWithZed"', 'Id="OpenWithZedI18n"'),
-        ('<com:SurrogateServer DisplayName="Zed">', f'<com:SurrogateServer DisplayName="{config.product_name}">'),
     ]
     _write(appx, _replace_many(text, replacements, appx))
 
-    explorer_command_injector = (
-        zed_root
-        / "crates"
-        / "explorer_command_injector"
-        / "src"
-        / "explorer_command_injector.rs"
+    explorer_command = (
+        zed_root / "crates" / "explorer_command" / "src" / "explorer_command.rs"
     )
-    text = _read(explorer_command_injector)
+    text = _read(explorer_command)
     registry_path = _rust_string_literal(
         f"Software\\Classes\\{config.windows_registry_value}ContextMenu"
     )
     shell_title = _rust_string_literal(f"Open with {config.product_name}")
     replacements = [
         (
-            'retrieve_command_description().unwrap_or(HSTRING::from("Open with Zed"))',
-            f"retrieve_command_description().unwrap_or(HSTRING::from({shell_title}))",
+            '.unwrap_or_else(|_| HSTRING::from("Open with Zed"));',
+            f".unwrap_or_else(|_| HSTRING::from({shell_title}));",
         ),
         (
-            'feature = "stable" => { r#"Software\\Classes\\ZedContextMenu"# },',
-            f'feature = "stable" => {{ {registry_path} }},',
+            r'const CONTEXT_MENU_KEY: &str = r"Software\Classes\ZedContextMenu";',
+            f"const CONTEXT_MENU_KEY: &str = {registry_path};",
         ),
     ]
     _write(
-        explorer_command_injector,
-        _replace_many(text, replacements, explorer_command_injector),
+        explorer_command,
+        _replace_many(text, replacements, explorer_command),
     )
 
     installer = zed_root / "crates" / "zed" / "resources" / "windows" / "zed.iss"

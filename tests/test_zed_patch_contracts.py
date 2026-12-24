@@ -23,8 +23,9 @@ PATCH_TARGETS = (
     "script/bundle-mac",
     "script/bundle-windows.ps1",
     "crates/windows_resources/src/windows_resources.rs",
-    "crates/explorer_command_injector/AppxManifest.xml",
-    "crates/explorer_command_injector/src/explorer_command_injector.rs",
+    "crates/auto_update_helper/src/appx.rs",
+    "crates/explorer_command/src/explorer_command.rs",
+    "crates/zed/resources/windows/AppxManifest.xml.in",
     "crates/zed/resources/windows/zed.iss",
     "crates/auto_update/src/auto_update.rs",
     "crates/zed/src/zed/app_menus.rs",
@@ -104,9 +105,14 @@ class ZedPatchContractTests(unittest.TestCase):
         auto_update = (
             self.zed_root / "crates/auto_update/src/auto_update.rs"
         ).read_text(encoding="utf-8")
-        explorer_command_injector = (
-            self.zed_root
-            / "crates/explorer_command_injector/src/explorer_command_injector.rs"
+        explorer_command = (
+            self.zed_root / "crates/explorer_command/src/explorer_command.rs"
+        ).read_text(encoding="utf-8")
+        appx = (self.zed_root / "crates/auto_update_helper/src/appx.rs").read_text(
+            encoding="utf-8"
+        )
+        appx_manifest = (
+            self.zed_root / "crates/zed/resources/windows/AppxManifest.xml.in"
         ).read_text(encoding="utf-8")
         bundle_linux = (self.zed_root / "script/bundle-linux").read_text(encoding="utf-8")
         bundle_macos = (self.zed_root / "script/bundle-mac").read_text(encoding="utf-8")
@@ -124,9 +130,21 @@ class ZedPatchContractTests(unittest.TestCase):
         self.assertIn("get_i18n_release_asset", auto_update)
         self.assertIn(
             '"Software\\\\Classes\\\\ZedI18nContextMenu"',
-            explorer_command_injector,
+            explorer_command,
         )
-        self.assertIn('HSTRING::from("Open with Zed i18n")', explorer_command_injector)
+        self.assertIn('HSTRING::from("Open with Zed i18n")', explorer_command)
+        # The installer registers and removes the package through the helper, so
+        # both must use our package. The full name is also the one that earlier
+        # zed-i18n installers registered.
+        self.assertIn('Name="@PackageName@"', appx_manifest)
+        self.assertIn('Version="1.0.0.0"', appx_manifest)
+        self.assertIn("PackageName = $appUserId", bundle_windows)
+        self.assertIn(f'$appUserId = "{config.windows_app_user_id}"', bundle_windows)
+        self.assertIn(f'Some("stable") => "{config.windows_app_user_id}",', appx)
+        self.assertNotIn('"ZedIndustries.Zed"', appx)
+        self.assertIn('format!("{name}_1.0.0.0_neutral__japxn1gcva8rg")', appx)
+        for stale in ("explorer_command_injector", "AppxFullName"):
+            self.assertNotIn(stale, bundle_windows)
         self.assertNotIn("remote_server", bundle_linux)
         self.assertNotIn("remote-server", bundle_linux)
         self.assertEqual(bundle_linux.count('tar --compare -zf "${target_dir}/release/$archive"'), 1)
@@ -134,6 +152,8 @@ class ZedPatchContractTests(unittest.TestCase):
         self.assertNotIn("remote_server", bundle_macos)
         self.assertNotIn("remote-server", bundle_macos)
         self.assertNotIn("BuildRemoteServer", bundle_windows)
+        self.assertNotIn("remote_server", bundle_windows)
+        self.assertRegex(bundle_windows, r'auto_update_helper\.pdb"\r?\n\s*\)')
         self.assertIn("function create_dmg_with_retry()", bundle_macos)
         self.assertEqual(bundle_macos.count("function create_dmg_with_retry()"), 1)
         self.assertIn(
@@ -191,14 +211,17 @@ class ZedPatchContractTests(unittest.TestCase):
         self.assertIn("localization::localized_str!", app_menus)
         self.assertEqual(app_menus.count(config.publisher_url), 1)
 
-    def test_clean_extract_checkout_matches_project_rules_composite_contract(self) -> None:
+    def test_clean_extract_checkout_matches_thread_view_composite_contracts(self) -> None:
         clean_extract_root = self.resolve_clean_extract_zed_root()
         relative_path = "crates/agent_ui/src/conversation_view/thread_view.rs"
         source = (clean_extract_root / relative_path).read_bytes()
 
         matches = find_composite_message_matches(source, relative_path)
 
-        self.assertEqual([match.rule.id for match in matches], ["agent.project_rules_count"])
+        self.assertEqual(
+            [match.rule.id for match in matches],
+            ["agent.project_rules_count", "agent.used_tokens_count"],
+        )
         completion_provider = (
             clean_extract_root / "crates/agent_ui/src/completion_provider.rs"
         ).read_text(encoding="utf-8")

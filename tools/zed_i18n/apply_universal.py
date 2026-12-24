@@ -908,19 +908,9 @@ pub struct EnumVariantDropdown {''',
     dependency("crates/auto_update_helper/Cargo.toml", "serde", "serde_json_lenient")
     patch(
         "crates/auto_update_helper/src/auto_update_helper.rs",
-        '''        let app_dir = helper_dir
-            .parent()
-            .context("No parent directory")?
-            .to_path_buf();
-
-        log::info!''',
-        '''        let app_dir = helper_dir
-            .parent()
-            .context("No parent directory")?
-            .to_path_buf();
-        initialize_localization(&app_dir);
-
-        log::info!''',
+        "        // Never move the live installation unless Setup has staged its replacement.\n",
+        "        initialize_localization(app_dir);\n\n"
+        "        // Never move the live installation unless Setup has staged its replacement.\n",
     )
     helper_init = '''    #[derive(Default, serde::Deserialize)]
     struct LocaleSettings {
@@ -965,24 +955,29 @@ pub struct EnumVariantDropdown {''',
         helper_init + "    fn parse_args(input: impl IntoIterator<Item = OsString>) -> Args {\n",
     )
     patch(
-        "crates/auto_update_helper/src/auto_update_helper.rs",
-        '''        let _ = unsafe {
-            MessageBoxW(
-                None,
-                &HSTRING::from(content),
-                windows::core::w!("Error: Zed update failed."),''',
-        '''        let caption = HSTRING::from(localization::localized_str!(
-            "Error: Zed update failed."
-        ));
-        let _ = unsafe {
-            MessageBoxW(
-                None,
-                &HSTRING::from(content),
-                &caption,''',
+        "crates/auto_update_helper/src/dialog.rs",
+        '''    let result = unsafe {
+        MessageBoxW(
+            None,
+            &HSTRING::from(content),
+            w!("Error: Zed update failed."),''',
+        '''    let caption = HSTRING::from(localization::localized_str!(
+        "Error: Zed update failed."
+    ));
+    let result = unsafe {
+        MessageBoxW(
+            None,
+            &HSTRING::from(content),
+            &caption,''',
     )
 
 
 def _register_const_context_patches(patch, dependency) -> None:
+    for old, new in (
+        ("            title: TITLE,\n", "            title: localization::translate_static(TITLE),\n"),
+        ("        TITLE.into()\n", "        localization::translate_static(TITLE).into()\n"),
+    ):
+        patch("crates/agent_ui/src/agent_registry_ui.rs", old, new)
     patch(
         "crates/agent_ui/src/conversation_view/thread_view.rs",
         "            (ERROR_MESSAGE, self.upgrade_button(cx).into_any_element())\n        };",
@@ -1461,6 +1456,7 @@ def _register_thiserror_patches(patch, dependency) -> None:
 # new const/static or #[error] string fails the apply loudly instead of
 # silently shipping English at runtime. Update it together with the patches.
 _EXPECTED_MANUAL_SITES: frozenset[tuple[str, str]] = frozenset({
+    ("crates/agent_ui/src/agent_registry_ui.rs", "ACP Registry"),
     ("crates/agent_ui/src/conversation_view/thread_view.rs", "Your organization is on a Delta plan. Create a new organization to subscribe to Zed."),
     ("crates/agent_ui/src/conversation_view/thread_view.rs", "You reached your free usage limit. Upgrade to Zed Pro for more prompts."),
     ("crates/which_key/src/pending_bindings.rs", "is waiting for more keys…"),

@@ -115,38 +115,39 @@ export APP_NAME="Zed"
 APP_ID="dev.zed.Zed"
 """,
             "script/bundle-windows.ps1": """
+$appExeName = "Zed"
+$appSetupName = "Zed-$Architecture"
 "stable" {
     $appId = "{{2DB0DA96-CA55-49BB-AF4F-64AF36A86712}"
     $appName = "Zed"
-    $appDisplayName = "Zed"
-    $appSetupName = "Zed-$Architecture"
     $appMutex = "Zed-Stable-Instance-Mutex"
-    $appExeName = "Zed"
     $regValueName = "Zed"
     $appUserId = "ZedIndustries.Zed"
-    $appShellNameShort = "Z&ed"
-    $appAppxFullName = "ZedIndustries.Zed_1.0.0.0_neutral__japxn1gcva8rg"
+    $appShellNameShort = "&Zed"
 }
 """,
-            "crates/explorer_command_injector/AppxManifest.xml": """
-<Identity Name="ZedIndustries.Zed" />
-<DisplayName>Zed</DisplayName>
-<Application Id="Zed" Executable="Zed.exe">
-<uap:VisualElements DisplayName="Zed" Description="Zed explorer command injector" />
-<desktop5:Verb Id="OpenWithZed" Clsid="6a1f6b13-3b82-48a1-9e06-7bb0a6d0bffd" />
-<com:SurrogateServer DisplayName="Zed">
+            "crates/auto_update_helper/src/appx.rs": """
+let name = match option_env!("RELEASE_CHANNEL") {
+    Some("stable") => "ZedIndustries.Zed",
+    Some("preview") => "ZedIndustries.Zed.Preview",
+    _ => bail!("No Explorer extension for this build"),
+};
 """,
-            "crates/explorer_command_injector/src/explorer_command_injector.rs": """
-fn GetTitle(&self) -> Result<windows_core::PWSTR> {
-    let command_description =
-        retrieve_command_description().unwrap_or(HSTRING::from("Open with Zed"));
+            "crates/explorer_command/src/explorer_command.rs": """
+cfg_select! {
+    feature = "stable" => {
+        const CONTEXT_MENU_KEY: &str = r"Software\\Classes\\ZedContextMenu";
+    }
+    feature = "preview" => {
+        const CONTEXT_MENU_KEY: &str = r"Software\\Classes\\ZedPreviewContextMenu";
+    }
 }
 
-fn retrieve_command_description() -> Result<HSTRING> {
-    const REG_PATH: &str = cfg_select! {
-        feature = "stable" => { r#"Software\\Classes\\ZedContextMenu"# },
-        feature = "preview" => { r#"Software\\Classes\\ZedPreviewContextMenu"# },
-    };
+fn GetTitle(&self) -> Result<PWSTR> {
+    let title = windows_registry::CURRENT_USER
+        .open(CONTEXT_MENU_KEY)
+        .and_then(|key| key.get_hstring("Title"))
+        .unwrap_or_else(|_| HSTRING::from("Open with Zed"));
 }
 """,
             "crates/zed/resources/windows/zed.iss": """
@@ -293,10 +294,12 @@ fn app_menus() -> Vec<Menu> {
         windows_resources = (
             self.zed_root / "crates/windows_resources/src/windows_resources.rs"
         ).read_text(encoding="utf-8")
-        explorer_command_injector = (
-            self.zed_root
-            / "crates/explorer_command_injector/src/explorer_command_injector.rs"
+        explorer_command = (
+            self.zed_root / "crates/explorer_command/src/explorer_command.rs"
         ).read_text(encoding="utf-8")
+        appx = (self.zed_root / "crates/auto_update_helper/src/appx.rs").read_text(
+            encoding="utf-8"
+        )
         auto_update = (self.zed_root / "crates/auto_update/src/auto_update.rs").read_text(
             encoding="utf-8"
         )
@@ -328,19 +331,23 @@ fn app_menus() -> Vec<Menu> {
             bundle_windows,
         )
         self.assertIn('$appExeName = "Zed"', bundle_windows)
+        self.assertIn('$appSetupName = "Zed-i18n-$Architecture"', bundle_windows)
+        self.assertIn('$appShellNameShort = "Z&ed i18n"', bundle_windows)
+        # The helper must manage the package that the bundle script names.
+        self.assertIn('$appUserId = "ZedI18n.Zed"', bundle_windows)
+        self.assertIn('Some("stable") => "ZedI18n.Zed",', appx)
+        self.assertNotIn('"ZedIndustries.Zed"', appx)
+        self.assertIn('Some("preview") => "ZedIndustries.Zed.Preview",', appx)
         self.assertIn('"stable" => ("app-icon.ico", "Zed i18n")', windows_resources)
         self.assertIn('"preview" => ("app-icon-preview.ico", "Zed Preview")', windows_resources)
         self.assertIn(
-            'feature = "stable" => { "Software\\\\Classes\\\\ZedI18nContextMenu" },',
-            explorer_command_injector,
+            'const CONTEXT_MENU_KEY: &str = "Software\\\\Classes\\\\ZedI18nContextMenu";',
+            explorer_command,
         )
+        self.assertIn('HSTRING::from("Open with Zed i18n")', explorer_command)
         self.assertIn(
-            'HSTRING::from("Open with Zed i18n")',
-            explorer_command_injector,
-        )
-        self.assertIn(
-            'r#"Software\\Classes\\ZedPreviewContextMenu"#',
-            explorer_command_injector,
+            'r"Software\\Classes\\ZedPreviewContextMenu"',
+            explorer_command,
         )
         self.assertIn("ZED_I18N_UPDATE_MANIFEST_URL", auto_update)
         self.assertIn("get_i18n_release_asset", auto_update)

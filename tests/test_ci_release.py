@@ -787,8 +787,9 @@ class CiReleaseTests(unittest.TestCase):
             payload / "bin" / "zed.exe",
             payload / "bin" / "zed",
             payload / "tools" / "auto_update_helper.exe",
-            payload / "appx" / "zed_explorer_command_injector.appx",
-            payload / "appx" / "zed_explorer_command_injector.dll",
+            payload / "appx" / "Zed.appx",
+            payload / "appx" / "Logo.png",
+            payload / "appx" / "explorer_command.dll",
             payload / "x64" / "OpenConsole.exe",
             payload / "arm64" / "OpenConsole.exe",
             payload / "conpty.dll",
@@ -807,8 +808,9 @@ class CiReleaseTests(unittest.TestCase):
             names,
             [
                 "Zed.exe",
-                "appx/zed_explorer_command_injector.appx",
-                "appx/zed_explorer_command_injector.dll",
+                "appx/Logo.png",
+                "appx/Zed.appx",
+                "appx/explorer_command.dll",
                 "arm64/OpenConsole.exe",
                 "bin/zed",
                 "bin/zed.exe",
@@ -825,8 +827,9 @@ class CiReleaseTests(unittest.TestCase):
             payload / "bin" / "zed.exe",
             payload / "bin" / "zed",
             payload / "tools" / "auto_update_helper.exe",
-            payload / "appx" / "zed_explorer_command_injector.appx",
-            payload / "appx" / "zed_explorer_command_injector.dll",
+            payload / "appx" / "Zed.appx",
+            payload / "appx" / "Logo.png",
+            payload / "appx" / "explorer_command.dll",
             payload / "arm64" / "OpenConsole.exe",
         ]:
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -1716,7 +1719,7 @@ function BuildRemoteServer {
 
 function ZipZedAndItsFriendsDebug {
     $items = @(
-        ".\\$CargoOutDir\\explorer_command_injector.pdb",
+        ".\\$CargoOutDir\\auto_update_helper.pdb",
         ".\\$CargoOutDir\\remote_server.pdb"
     )
 }
@@ -1749,6 +1752,7 @@ ZipZedAndItsFriendsDebug
         self.assertNotIn("--package remote_server", windows)
         self.assertNotIn("zed-remote-server-windows", windows)
         self.assertNotIn("remote_server.pdb", windows)
+        self.assertIn('auto_update_helper.pdb"\n    )', windows)
 
     def test_patches_macos_bundle_script_to_retry_hdiutil_create_locally(self) -> None:
         script = self.temp_root / "bundle-mac"

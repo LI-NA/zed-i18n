@@ -61,7 +61,7 @@ Use `null` as a review signal for strings that are not safe to translate.
 - Buttons and menu items use infinitive form (`Abrir`, `Guardar`, `Cancelar`) or noun phrases (`Configuración`, `Búsqueda`). NEVER use imperative form (`Abre`, `Guarda`) for menu/button labels.
 - Descriptions and explanatory text use 3rd person singular present (`Controla`, `Muestra`, `Permite`).
 - Error messages and failure notifications prefer the impersonal form with `se` (`No se ha podido…`, `No se puede…`, `Se ha producido un error…`).
-- Avoid `tú` and `usted` in declarative UI text; default to impersonal `se` constructions or 3rd person singular.
+- Avoid `tú` and `usted` in declarative UI text; default to impersonal `se` constructions or 3rd person singular. Exception: callout bodies that address the user (see `callout_description` below).
 - For user-directed prompts and confirmations, prefer impersonal forms or polite imperatives. When a pronoun is genuinely needed (rare), use `tú` (Spain default for software UI), never `vos` or `vosotros`.
 - Capitalization: sentence case — only the first word and proper nouns are capitalized in titles, headings, and button labels (NOT English-style title case).
 - Use inverted question marks `¿?` and inverted exclamation marks `¡!` for full interrogative or exclamatory sentences.
@@ -127,7 +127,7 @@ When `vscode_references` are present, use them to understand established develop
 - `context_menu_entry`, `menu_item`: translate as command/menu labels using infinitive verbs or noun phrases.
 - `agent_tool_title`: visible title for an agent tool call. Translate the action words, but preserve backtick code spans, placeholders, paths, and tool/provider names.
 - `feature_upsell`: translate as a concise promotional/notice banner. Keep product, language, extension, and provider names unchanged when conventional.
-- `callout_title`: short error/warning title (sentence case, no trailing period). `callout_description`: complete explanatory sentence.
+- `callout_title`: short error/warning title (sentence case, no trailing period). `callout_description`: complete explanatory sentence. When it tells the user what they can or should do, use informal `tú` forms: `You can ask it to continue` → `Puedes pedirle que continúe`, `Choose a different model` → `Elige otro modelo`. Sentences about the system or a failure stay impersonal (`No se ha podido…`). Some callout bodies are extracted as `kind` `description`; apply the same rule when the source context shows a `Callout`.
 - `metric_title`, `debugger_mode_label`, `debugger_view_label`, `debugger_memory_width`, `chip`, `toggle_button`: compact UI labels.
 - `toast`, `notification`, `notification_action`, `loading_label`: transient UI text. Keep it short and natural.
 

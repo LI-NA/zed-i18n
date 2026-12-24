@@ -533,6 +533,102 @@ fn diagnostic() {{ log::info!("{message}"); }}
                 self.assertEqual([o.source for o in occurrences], [expected])
                 self.assertEqual(extract_ui_strings_from_source(source, relative_path="crates/protocol/src/lib.rs"), [])
 
+    def test_extracts_agent_registry_page_strings(self) -> None:
+        path = "crates/agent_ui/src/agent_registry_ui.rs"
+        source = '''const TITLE: &str = "ACP Registry";
+
+impl AgentRegistryPage {
+    fn render_empty_state(&self, cx: &Context<Self>) -> Div {
+        let message = if store.is_fetching() {
+            "Loading registry..."
+        } else {
+            match (self.filter, searching) {
+                (RegistryFilter::All, false) => "No agents available.",
+                (RegistryFilter::Installed, true) => "No installed agents match your search.",
+            }
+        };
+        registry::empty_state(message, error, on_retry)
+    }
+
+    fn registry_card(agent: &RegistryAgent, cx: &App) -> RegistryCard {
+        let links = [
+            ("repo", IconName::Github, "Visit Agent Repository", agent.repository()),
+            ("website", IconName::Link, "Visit Agent Website", agent.website()),
+        ];
+        RegistryCard {
+            id: id.0.clone(),
+            warning: (!agent.supports_current_platform())
+                .then_some("Not supported on this platform"),
+        }
+    }
+
+    fn telemetry_event_text(&self) -> Option<&'static str> {
+        Some("ACP Registry Page Opened")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[gpui::test]
+    fn registry_card() {
+        assert_eq!(tooltip, "Visit Agent Website");
+    }
+}
+'''
+        occurrences = extract_ui_strings_from_source(source, relative_path=path)
+        self.assertCountEqual(
+            [(o.source, o.kind) for o in occurrences],
+            [
+                ("ACP Registry", "headline"),
+                ("Loading registry...", "empty_state"),
+                ("No agents available.", "empty_state"),
+                ("No installed agents match your search.", "empty_state"),
+                ("Visit Agent Repository", "tooltip"),
+                ("Visit Agent Website", "tooltip"),
+                ("Not supported on this platform", "label"),
+            ],
+        )
+
+    def test_extracts_registry_filter_buttons(self) -> None:
+        source = '''impl RegistryFilter {
+    pub fn buttons<V: 'static>(self, cx: &Context<V>) -> Div {
+        let buttons = [
+            (Self::All, "All"),
+            (Self::Installed, "Installed"),
+            (Self::NotInstalled, "Not Installed"),
+        ];
+        ToggleButtonGroup::single_row("registry-filter-buttons", buttons)
+    }
+}
+'''
+        occurrences = extract_ui_strings_from_source(
+            source, relative_path="crates/agent_ui/src/ui/registry.rs"
+        )
+        self.assertEqual(
+            [(o.source, o.kind) for o in occurrences],
+            [("All", "toggle_button"), ("Installed", "toggle_button"), ("Not Installed", "toggle_button")],
+        )
+
+    def test_extracts_agent_install_status_and_update_helper_error(self) -> None:
+        status = extract_ui_strings_from_source(
+            'fn get_command() { tx.send(Some(format!("Installing {version}…"))).ok(); }',
+            relative_path="crates/project/src/agent_server_store.rs",
+        )
+        self.assertEqual(
+            [(o.source, o.kind) for o in status], [("Installing {version}…", "loading_label")]
+        )
+        source = '''fn main() {
+    log::error!("Zed update failed: {error:?}");
+    dialog::show_error(format!("Error: {error:?}"));
+}
+'''
+        helper = extract_ui_strings_from_source(
+            source, relative_path="crates/auto_update_helper/src/auto_update_helper.rs"
+        )
+        self.assertEqual(
+            [(o.source, o.kind) for o in helper], [("Error: {error:?}", "error_prompt")]
+        )
+
     def test_extracts_pending_bindings_header_constant(self) -> None:
         source = '''const HEADER_LABEL: &str = "is waiting for more keys…";
 const INTERNAL_ID: &str = "pending-bindings";
