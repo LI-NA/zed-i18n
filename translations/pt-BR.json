@@ -1614,7 +1614,7 @@
   "Delete": "Excluir",
   "Delete Branch": "Excluir branch",
   "Delete Invalid Pattern": "Excluir padrão inválido",
-  "Delete Local Tracking Branch": "Excluir branch de rastreamento remoto",
+  "Delete Local Tracking Branch": "Excluir ref local do branch remoto",
   "Delete Path": "Excluir caminho",
   "Delete Pattern": "Excluir padrão",
   "Delete Profile": "Excluir perfil",
