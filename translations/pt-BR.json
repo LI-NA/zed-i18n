@@ -2544,7 +2544,7 @@
   "Git Diff": "Diff do Git",
   "Git Graph": "Grafo do Git",
   "Git Gutter": "Medianiz do Git",
-  "Git Gutter Width": "Largura da medianiz do Git",
+  "Git Gutter Width": "Largura dos indicadores do Git na medianiz",
   "Git Hunks": "Trechos do Git",
   "Git Integration": "Integração com Git",
   "Git Panel": "Painel do Git",
