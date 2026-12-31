@@ -1,3 +1,4 @@
+import plistlib
 import shutil
 import unittest
 from pathlib import Path
@@ -7,6 +8,7 @@ from tools.zed_i18n.distribution import (
     distribution_build_env,
     load_distribution_config,
     parse_i18n_revision,
+    patch_macos_bundle_localizations,
 )
 
 
@@ -481,6 +483,25 @@ fn app_menus() -> Vec<Menu> {
             env["ZED_I18N_UPDATE_MANIFEST_URL"],
             "https://github.com/owner/repo/releases/latest/download/manifest.json",
         )
+
+    def test_declares_macos_bundle_localizations_once(self) -> None:
+        path = self.zed_root / "crates/zed/resources/info/SupportedPlatforms.plist"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            "<key>CFBundleSupportedPlatforms</key>\n"
+            "<array>\n    <string>MacOSX</string>\n</array>\n",
+            encoding="utf-8",
+        )
+
+        for _ in range(2):
+            patch_macos_bundle_localizations(self.zed_root, ["en-US", "ja-JP", "zh-CN"])
+
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(text.count("CFBundleLocalizations"), 1)
+        # The build inserts this fragment into the Info.plist dictionary.
+        info = plistlib.loads(f'<plist version="1.0"><dict>{text}</dict></plist>'.encode())
+        self.assertEqual(info["CFBundleSupportedPlatforms"], ["MacOSX"])
+        self.assertEqual(info["CFBundleLocalizations"], ["en-US", "ja-JP", "zh-CN"])
 
     def test_parse_i18n_revision_from_release_tag(self) -> None:
         self.assertEqual(parse_i18n_revision("v1.2.5-i18n.7"), "7")

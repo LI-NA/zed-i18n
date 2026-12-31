@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import tomllib
+from typing import Iterable
 
 
 @dataclass(frozen=True)
@@ -196,6 +197,25 @@ def patch_macos_bundle_metadata(zed_root: Path, config: DistributionConfig) -> N
         ('name = "Zed"', f'name = "{config.product_name}"'),
     ]
     _write(path, _replace_many(text, replacements, path))
+
+
+def patch_macos_bundle_localizations(zed_root: Path, locales: Iterable[str]) -> None:
+    """Declare the bundled locales in the macOS Info.plist.
+
+    AppKit localizes the items it adds itself (Writing Tools, AutoFill,
+    Dictation, ...) only into languages the bundle declares. The build adds
+    every file under resources/info to Info.plist, so extend a tracked one:
+    `git reset --hard` then reverts it along with the other patches.
+    """
+    path = zed_root / "crates" / "zed" / "resources" / "info" / "SupportedPlatforms.plist"
+    text = _read(path)
+    if "<key>CFBundleLocalizations</key>" in text:
+        return
+    entries = "".join(f"    <string>{locale}</string>\n" for locale in locales)
+    _write(
+        path,
+        f"{text.rstrip()}\n<key>CFBundleLocalizations</key>\n<array>\n{entries}</array>\n",
+    )
 
 
 def patch_linux_bundle_metadata(zed_root: Path, config: DistributionConfig) -> None:

@@ -11,7 +11,7 @@ import zipfile
 import zlib
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, call, patch
 
 from tools.zed_i18n.ci_release import (
     app_source_path,
@@ -903,6 +903,36 @@ class CiReleaseTests(unittest.TestCase):
                 installer.write_bytes(broken)
                 with self.assertRaises((ValueError, lzma.LZMAError)):
                     verify_windows_installer(installer, self.temp_root, "aarch64")
+
+    def test_build_universal_declares_bundled_locales_only_on_macos(self) -> None:
+        self.write_translation("ja-JP")
+        self.write_translation("ko-KR")
+        zed_root = self.temp_root / ".cache" / "zed" / "v1.2.5"
+        zed_root.mkdir(parents=True)
+        module = "tools.zed_i18n.ci_release"
+
+        for platform, expected in (
+            ("macos", [call(zed_root, ["en-US", "ja-JP", "ko-KR"])]),
+            ("linux", []),
+        ):
+            with (
+                self.subTest(platform=platform),
+                patch(f"{module}.reset_zed_checkout"),
+                patch(f"{module}.apply_universal_localization"),
+                patch(f"{module}.patch_macos_bundle_localizations") as localizations,
+                patch(f"{module}.patch_remote_server_build"),
+                patch(f"{module}.bundle_env"),
+                patch(f"{module}.run_bundle_command_with_retry"),
+                patch(f"{module}.collect_build_assets"),
+            ):
+                build_universal(
+                    root=self.temp_root,
+                    platform=platform,
+                    arch="aarch64",
+                    bundle_target="",
+                    dist_dir=self.temp_root / "dist",
+                )
+                self.assertEqual(localizations.mock_calls, expected)
 
     def test_build_universal_rewrites_runtime_before_distribution_patches(self) -> None:
         self.write_translation("ko-KR")

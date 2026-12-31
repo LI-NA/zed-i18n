@@ -30,9 +30,10 @@ from .distribution import (
     distribution_build_env,
     load_distribution_config,
     parse_i18n_revision,
+    patch_macos_bundle_localizations,
     resolve_update_manifest_url,
 )
-from .runtime_bundles import generate_runtime_bundles, release_locale_ids
+from .runtime_bundles import generate_runtime_bundles, load_locale_config, release_locale_ids
 from .zed_source import ensure_inside_workspace
 
 
@@ -1411,6 +1412,9 @@ def build_universal(
     apply_universal_localization(root, zed_root, config)
     if distribution is not None:
         apply_distribution_patches(zed_root, distribution)
+    if platform == "macos":
+        source_locale = load_locale_config(root / "config" / "locales.toml").source_locale
+        patch_macos_bundle_localizations(zed_root, [source_locale, *release_locale_ids(root)])
     patch_remote_server_build(zed_root, platform)
     env = bundle_env(
         zed_root,
