@@ -1,4 +1,5 @@
 import os
+import plistlib
 import re
 import shutil
 import unittest
@@ -11,7 +12,11 @@ from tools.zed_i18n.config import (
     zed_checkout_path,
     zed_clean_extract_checkout_path,
 )
-from tools.zed_i18n.distribution import apply_distribution_patches, load_distribution_config
+from tools.zed_i18n.distribution import (
+    apply_distribution_patches,
+    load_distribution_config,
+    patch_macos_bundle_localizations,
+)
 
 
 PATCH_TARGETS = (
@@ -29,6 +34,7 @@ PATCH_TARGETS = (
     "crates/zed/resources/windows/zed.iss",
     "crates/auto_update/src/auto_update.rs",
     "crates/zed/src/zed/app_menus.rs",
+    "crates/zed/resources/info/SupportedPlatforms.plist",
 )
 
 
@@ -182,6 +188,18 @@ class ZedPatchContractTests(unittest.TestCase):
         self.assertIn("|| rc=$?", bundle_macos)
         self.assertIn('if mv "${tmp_dir}/git" "${target_binary}"; then', bundle_macos)
         self.assertIn('rm -rf "$tmp_dir"', bundle_macos)
+
+    def test_macos_info_plist_fragment_accepts_bundle_localizations(self) -> None:
+        cargo_toml = (self.zed_root / "crates/zed/Cargo.toml").read_text(encoding="utf-8")
+        self.assertIn('osx_info_plist_exts = ["resources/info/*"]', cargo_toml)
+
+        patch_macos_bundle_localizations(self.zed_root, ["en-US", "ja-JP"])
+
+        text = (
+            self.zed_root / "crates/zed/resources/info/SupportedPlatforms.plist"
+        ).read_text(encoding="utf-8")
+        info = plistlib.loads(f'<plist version="1.0"><dict>{text}</dict></plist>'.encode())
+        self.assertEqual(info["CFBundleLocalizations"], ["en-US", "ja-JP"])
 
     def test_universal_rewritten_checkout_accepts_distribution_patches(self) -> None:
         # In universal release builds `apply-universal` runs before the
