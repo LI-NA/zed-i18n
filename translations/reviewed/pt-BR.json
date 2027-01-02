@@ -1,4 +1,24 @@
 {
+  "Amend": {
+    "reviewed_in": "LI-NA/zed-i18n#25 (Brazilian contributor; PR body says produced with OpenAI Codex (GPT-6))",
+    "value": "Alterar commit"
+  },
+  "Amend Tracked": {
+    "reviewed_in": "LI-NA/zed-i18n#25 (Brazilian contributor; PR body says produced with OpenAI Codex (GPT-6))",
+    "value": "Alterar commit (arquivos rastreados)"
+  },
+  "Amends the last commit with staged changes.": {
+    "reviewed_in": "LI-NA/zed-i18n#25 (Brazilian contributor; PR body says produced with OpenAI Codex (GPT-6))",
+    "value": "Atualiza o último commit com as alterações preparadas."
+  },
+  "Delete Local Tracking Branch": {
+    "reviewed_in": "LI-NA/zed-i18n#24 (Brazilian contributor; PR body says produced with OpenAI Codex (GPT-6))",
+    "value": "Excluir ref local do branch remoto"
+  },
+  "Git Gutter Width": {
+    "reviewed_in": "LI-NA/zed-i18n#23 (Brazilian contributor; PR body says produced with OpenAI Codex (GPT-6))",
+    "value": "Largura dos indicadores do Git na medianiz"
+  },
   "Restore All": {
     "reviewed_in": "LI-NA/zed-i18n#18 (Brazilian contributor; PR body says produced with OpenAI Codex (GPT-6))",
     "value": "Descartar tudo"
