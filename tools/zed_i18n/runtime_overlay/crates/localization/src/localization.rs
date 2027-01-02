@@ -559,12 +559,19 @@ fn match_locale<'a>(
     locales: &'a [LocaleMetadata],
 ) -> Option<&'a LocaleMetadata> {
     let normalized = normalize_locale_tag(candidate);
-    if let Some(locale) = locales.iter().find(|locale| {
-        normalize_locale_tag(&locale.id).eq_ignore_ascii_case(&normalized)
-            || locale
-                .aliases
-                .iter()
-                .any(|alias| normalize_locale_tag(alias).eq_ignore_ascii_case(&normalized))
+    // macOS combines script and region, as in `zh-Hans-CN`, so retry without
+    // the last subtag until an id or an alias matches.
+    let mut tags = std::iter::successors(Some(normalized.as_str()), |tag| {
+        tag.rsplit_once('-').map(|(shorter, _)| shorter)
+    });
+    if let Some(locale) = tags.find_map(|tag| {
+        locales.iter().find(|locale| {
+            normalize_locale_tag(&locale.id).eq_ignore_ascii_case(tag)
+                || locale
+                    .aliases
+                    .iter()
+                    .any(|alias| normalize_locale_tag(alias).eq_ignore_ascii_case(tag))
+        })
     }) {
         return Some(locale);
     }
@@ -677,6 +684,29 @@ mod tests {
             resolve_locale(None, None, &["zh-HK".into()], &index.locales);
         assert_eq!(simplified.resolved_locale, "zh-CN");
         assert_eq!(traditional.resolved_locale, "zh-TW");
+    }
+
+    #[test]
+    fn matches_tags_that_combine_script_and_region() {
+        let index: LocaleIndex = serde_json::from_str(INDEX).unwrap();
+        let resolve = |system: &[&str]| {
+            let system = system
+                .iter()
+                .map(|locale| (*locale).into())
+                .collect::<Vec<_>>();
+            resolve_locale(Some("system"), None, &system, &index.locales)
+                .0
+                .resolved_locale
+        };
+        assert_eq!(resolve(&["zh-Hans-CN", "en-CN"]), "zh-CN");
+        assert_eq!(resolve(&["zh-Hant-TW", "en-TW"]), "zh-TW");
+        assert_eq!(resolve(&["zh-Hant-HK", "en-HK"]), "zh-TW");
+        // macOS appends the region of the Mac, whatever the language is.
+        assert_eq!(resolve(&["zh-Hans-KR", "ko-KR"]), "zh-CN");
+        assert_eq!(resolve(&["ko-Kore-KR"]), "ko-KR");
+
+        // Nothing in this index says which Chinese a bare `zh` means.
+        assert_eq!(resolve(&["zh-MY", "ko-KR"]), "ko-KR");
     }
 
     #[test]
