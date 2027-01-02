@@ -139,6 +139,12 @@ class RuntimeOverlayPatchTests(unittest.TestCase):
 
         main = self._read("crates/zed/src/main.rs")
         self.assertIn("zed::initialize_localization(fs.clone(), cx);", main)
+        # macOS reads its language list only once, so the override has to be
+        # in place before the app exists, but after --user-data-dir is applied.
+        sync = '    #[cfg(target_os = "macos")]\n    zed::sync_native_language();\n'
+        self.assertEqual(main.count(sync), 1)
+        self.assertLess(main.index("paths::set_custom_data_dir("), main.index(sync))
+        self.assertLess(main.index(sync), main.index("let app = build_application()"))
         watcher_debug = self._read("crates/zed/src/watcher_debug.rs")
         self.assertIn(
             'Self::ScanExclusions => localization::localized_str!(', watcher_debug

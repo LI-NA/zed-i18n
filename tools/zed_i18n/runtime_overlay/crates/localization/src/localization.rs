@@ -7,6 +7,9 @@ use std::{
 use rust_embed::RustEmbed;
 use serde::Deserialize;
 
+#[cfg(target_os = "macos")]
+mod native_language;
+
 const SOURCE_LOCALE: &str = "en-US";
 
 #[derive(RustEmbed)]
@@ -266,9 +269,39 @@ impl Registry {
     }
 }
 
+/// Applies `ui_locale` to the text that macOS adds itself.
+///
+/// Must run before the app is created, because macOS reads its language list
+/// only once.
+#[cfg(target_os = "macos")]
+pub fn sync_native_language(ui_locale: Option<&str>) {
+    let Some(index) = embedded_text("index.json")
+        .and_then(|index| serde_json::from_str::<LocaleIndex>(&index).ok())
+    else {
+        return;
+    };
+    native_language::apply(ui_locale.and_then(|locale| explicit_locale(locale, &index.locales)));
+}
+
+/// The locale that an explicit `ui_locale` resolves to, or `None` when it
+/// follows the system language.
+#[cfg(any(target_os = "macos", test))]
+fn explicit_locale<'a>(ui_locale: &str, locales: &'a [LocaleMetadata]) -> Option<&'a str> {
+    (!ui_locale.eq_ignore_ascii_case("system"))
+        .then(|| match_locale(ui_locale, locales).map_or(SOURCE_LOCALE, |locale| &locale.id))
+}
+
+fn system_locales() -> Vec<String> {
+    #[cfg(target_os = "macos")]
+    if let Some(languages) = native_language::overridden_system_languages() {
+        return languages;
+    }
+    sys_locale::get_locales().collect()
+}
+
 pub fn initialize(request: InitRequest<'_>) -> &'static InitOutcome {
     let registry = REGISTRY.get_or_init(|| {
-        let system_locales = sys_locale::get_locales().collect::<Vec<_>>();
+        let system_locales = system_locales();
         let Some(index_json) = embedded_text("index.json") else {
             return Registry::english(
                 Vec::new(),
@@ -633,6 +666,16 @@ mod tests {
         "messages":{"Open Settings":"설정 열기"},
         "formats":{"Today at {}":[{"text":"오늘 "},{"arg":"0"}]}
     }"#;
+
+    #[test]
+    fn explicit_locale_matches_the_language_of_the_ui() {
+        let index: LocaleIndex = serde_json::from_str(INDEX).unwrap();
+        let explicit = |ui_locale| explicit_locale(ui_locale, &index.locales);
+        assert_eq!(explicit("zh-Hant"), Some("zh-TW"));
+        // The UI falls back to English here, not to the system language.
+        assert_eq!(explicit("xx-XX"), Some("en-US"));
+        assert_eq!(explicit("system"), None);
+    }
 
     #[test]
     fn resolves_user_marker_and_system_priority() {

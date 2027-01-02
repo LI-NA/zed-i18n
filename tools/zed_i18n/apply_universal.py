@@ -455,6 +455,7 @@ def _plan_zed_runtime_patches(
     for relative in (
         "crates/localization/Cargo.toml",
         "crates/localization/src/localization.rs",
+        "crates/localization/src/native_language.rs",
         "crates/zed/src/zed/ui_locale.rs",
         "crates/settings_ui/src/components/locale_picker.rs",
         "crates/language_selector/src/localized_language_name.rs",
@@ -653,6 +654,22 @@ impl JsonSchema for UiLocale {
         "crates/zed/src/main.rs",
         "        zed::watch_settings_files(fs.clone(), cx);\n        handle_keymap_file_changes",
         "        zed::watch_settings_files(fs.clone(), cx);\n        zed::initialize_localization(fs.clone(), cx);\n        handle_keymap_file_changes",
+    )
+    # macOS reads the language for the menu items it adds itself before the
+    # settings store exists, so this has to run ahead of the app creation.
+    patch(
+        "crates/zed/src/zed.rs",
+        "pub use ui_locale::initialize_localization;\n",
+        "pub use ui_locale::initialize_localization;\n"
+        '#[cfg(target_os = "macos")]\n'
+        "pub use ui_locale::sync_native_language;\n",
+    )
+    patch(
+        "crates/zed/src/main.rs",
+        "    let app = build_application()\n",
+        '    #[cfg(target_os = "macos")]\n'
+        "    zed::sync_native_language();\n\n"
+        "    let app = build_application()\n",
     )
     dependency("crates/zed/Cargo.toml", "language_model", "localization")
 

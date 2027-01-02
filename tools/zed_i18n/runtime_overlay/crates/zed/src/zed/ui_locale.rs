@@ -4,6 +4,19 @@ use fs::Fs;
 use gpui::{App, ReadGlobal as _};
 use settings::SettingsStore;
 
+/// Makes the menu items that macOS adds itself follow `ui_locale`.
+///
+/// This runs before the app and its settings store exist, so it reads the
+/// settings file directly.
+#[cfg(target_os = "macos")]
+pub fn sync_native_language() {
+    let ui_locale = std::fs::read_to_string(paths::settings_file())
+        .ok()
+        .and_then(|text| settings::parse_json_with_comments::<serde_json::Value>(&text).ok())
+        .and_then(|settings| Some(settings.get("ui_locale")?.as_str()?.to_owned()));
+    localization::sync_native_language(ui_locale.as_deref());
+}
+
 pub fn initialize_localization(fs: Arc<dyn Fs>, cx: &mut App) {
     let user_preference = SettingsStore::global(cx)
         .raw_user_settings()
